@@ -723,57 +723,65 @@ with st.sidebar:
     page = st.radio("القائمة", ["الرئيسية", "الفحص الشامل", "سجل الفحوصات", "نصائح الحماية", "الإعدادات", "عن أمان"])
 
 if not st.session_state.user:
-    st.markdown('<div class="aman-hero"><p class="aman-title">أمان AMAN</p><p class="aman-sub">حلّل الرسائل والروابط والملفات المشبوهة قبل التفاعل معها.</p></div>', unsafe_allow_html=True)
+    st.markdown(
+        '<div class="aman-hero"><p class="aman-title">أمان AMAN</p>'
+        '<p class="aman-sub">حلّل الرسائل والروابط والملفات المشبوهة قبل التفاعل معها.</p></div>',
+        unsafe_allow_html=True
+    )
+
     login_tab, signup_tab = st.tabs(["تسجيل الدخول", "إنشاء حساب"])
+
     with login_tab:
         with st.form("login_form"):
             username = st.text_input("اسم المستخدم")
             password = st.text_input("كلمة المرور", type="password")
-            submit = st.form_submit_button("دخول", use_container_width=True)
+            submit = st.form_submit_button(
+                "دخول",
+                use_container_width=True
+            )
+
         if submit:
             if verify_user(username.strip(), password):
                 st.session_state.user = username.strip()
                 st.rerun()
             else:
                 st.error("بيانات الدخول غير صحيحة.")
-with signup_tab:
-    with st.form("signup_form"):
-        new_username = st.text_input("اسم مستخدم جديد")
-        new_password = st.text_input(
-            "كلمة مرور (8 أحرف على الأقل)",
-            type="password"
-        )
-        confirm_password = st.text_input(
-            "تأكيد كلمة المرور",
-            type="password"
-        )
-        create = st.form_submit_button(
-            "إنشاء الحساب",
-            use_container_width=True
-        )
 
-    if create:
-        if len(new_username.strip()) < 3:
-            st.error("اسم المستخدم يجب أن يكون 3 أحرف على الأقل.")
+    with signup_tab:
+        with st.form("signup_form"):
+            new_username = st.text_input("اسم مستخدم جديد")
+            new_password = st.text_input(
+                "كلمة مرور (8 أحرف على الأقل)",
+                type="password"
+            )
+            confirm_password = st.text_input(
+                "تأكيد كلمة المرور",
+                type="password"
+            )
+            create = st.form_submit_button(
+                "إنشاء الحساب",
+                use_container_width=True
+            )
 
-        elif len(new_password) < 8:
-            st.error("كلمة المرور يجب أن تكون 8 أحرف على الأقل.")
+        if create:
+            if len(new_username.strip()) < 3:
+                st.error("اسم المستخدم يجب أن يكون 3 أحرف على الأقل.")
 
-        elif new_password != confirm_password:
-            st.error("كلمتا المرور غير متطابقتين.")
+            elif len(new_password) < 8:
+                st.error("كلمة المرور يجب أن تكون 8 أحرف على الأقل.")
 
-        elif create_user(new_username.strip(), new_password):
-            st.session_state.logged_in = True
-            st.session_state.username = new_username.strip()
-            st.session_state.user = new_username.strip()
+            elif new_password != confirm_password:
+                st.error("كلمتا المرور غير متطابقتين.")
 
-            st.success("تم إنشاء الحساب وتسجيل دخولك بنجاح.")
-            st.rerun()
+            elif create_user(new_username.strip(), new_password):
+                st.session_state.user = new_username.strip()
+                st.success("تم إنشاء الحساب وتسجيل دخولك بنجاح.")
+                st.rerun()
 
-        else:
-            st.error("اسم المستخدم مستخدم مسبقاً.")
+            else:
+                st.error("اسم المستخدم مستخدم مسبقاً.")
 
-st.stop()
+    st.stop()
 if page == "الرئيسية":
     st.markdown('<div class="aman-hero"><p class="aman-title">مرحباً بك في أمان</p><p class="aman-sub">فحص متعدد الطبقات للرسائل والروابط والصور والملفات، مع توضيح الأدلة وحدود كل فحص.</p></div>', unsafe_allow_html=True)
     st.markdown('<div class="aman-card"><h3>الفحص الشامل في مكان واحد</h3><p class="small-muted">اكتب رسالة أو رابطاً، وأرفق صورة أو ملفاً اختيارياً، ثم اضغط زر الفحص. لا توجد خانات فحص منفصلة.</p></div>', unsafe_allow_html=True)
