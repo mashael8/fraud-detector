@@ -1,4 +1,5 @@
 import streamlit as st
+import streamlit.components.v1 as components
 import sqlite3, hashlib, secrets, hmac, json, re, os, io, subprocess, shutil, tempfile
 from datetime import datetime
 from pathlib import Path
@@ -38,22 +39,55 @@ APP_NAME = "أمان"
 DB_PATH = os.getenv("AMAN_DB_PATH", "aman.db")
 MAX_UPLOAD_MB = 15
 DEFAULT_MODEL = "gemini-3.8-flash"
+APP_VERSION = "2.1.0"
 
 st.set_page_config(page_title="أمان | AMAN", page_icon="A", layout="wide")
 
-st.markdown("""
+# App appearance themes are local and do not call any external AI service.
+THEMES = {
+    "المحيط الداكن": {
+        "en":"Deep ocean", "background":"linear-gradient(135deg,#071827 0%,#0b2235 55%,#102d40 100%)",
+        "sidebar":"#081b2a", "surface":"#102b3e", "border":"#244b60", "text":"#f4f8fb",
+        "muted":"#a8c0ce", "hero":"linear-gradient(120deg,#103b52,#0d293e)", "hero_border":"#2a6075", "hero_text":"#eaf8ff", "hero_muted":"#b9d2df", "accent":"#27c2c9"
+    },
+    "الفاتح": {
+        "en":"Light", "background":"linear-gradient(135deg,#f4f8fc 0%,#e8f1f8 100%)",
+        "sidebar":"#e5eef5", "surface":"#ffffff", "border":"#c8d8e5", "text":"#172b3a",
+        "muted":"#536b7d", "hero":"linear-gradient(120deg,#dceef7,#eef6fb)", "hero_border":"#b7d5e5", "hero_text":"#16364a", "hero_muted":"#496779", "accent":"#087f9c"
+    },
+    "منتصف الليل": {
+        "en":"Midnight", "background":"linear-gradient(135deg,#090b18 0%,#15172b 55%,#20213b 100%)",
+        "sidebar":"#0c0e20", "surface":"#191c33", "border":"#343957", "text":"#f3f3fb",
+        "muted":"#b2b7d0", "hero":"linear-gradient(120deg,#242747,#171a31)", "hero_border":"#454b75", "hero_text":"#f5f4ff", "hero_muted":"#c0c3dc", "accent":"#9b8cff"
+    },
+    "الأخضر الهادئ": {
+        "en":"Calm green", "background":"linear-gradient(135deg,#071d1b 0%,#0d302b 55%,#164239 100%)",
+        "sidebar":"#09231f", "surface":"#12372f", "border":"#2d6254", "text":"#f0faf5",
+        "muted":"#b0d0c2", "hero":"linear-gradient(120deg,#185244,#10382f)", "hero_border":"#397866", "hero_text":"#edfff6", "hero_muted":"#c0dfd1", "accent":"#55c99a"
+    },
+}
+if "aman_theme" not in st.session_state:
+    st.session_state.aman_theme = "المحيط الداكن"
+
+_theme = THEMES.get(st.session_state.aman_theme, THEMES["المحيط الداكن"])
+_font_size = int(st.session_state.get("aman_font_size", 16))
+_senior_mode = bool(st.session_state.get("aman_senior_mode", False))
+st.markdown(f"""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap');
-html, body, [class*="css"] {font-family:'Cairo',sans-serif;}
-.stApp {background:linear-gradient(135deg,#071827 0%,#0b2235 55%,#102d40 100%); color:#f4f8fb;}
-section[data-testid="stSidebar"] {background:#081b2a;border-left:1px solid #23445b;}
-.aman-hero {background:linear-gradient(120deg,#103b52,#0d293e);border:1px solid #2a6075;border-radius:22px;padding:26px 30px;margin-bottom:18px;}
-.aman-title {font-size:2.1rem;font-weight:800;color:#eaf8ff;margin:0;}
-.aman-sub {color:#b9d2df;font-size:1rem;margin-top:8px;}
-.aman-card {background:#102b3e;border:1px solid #244b60;border-radius:18px;padding:18px;margin:8px 0;}
-.small-muted {color:#a8c0ce;font-size:.9rem;}
-div.stButton > button {border-radius:12px;font-weight:700;}
-div[data-testid="stMetric"] {background:#102b3e;padding:14px;border:1px solid #244b60;border-radius:14px;}
+html, body, [class*="css"] {{font-family:'Cairo',sans-serif;}}
+.stApp {{background:{_theme['background']}; color:{_theme['text']};}}
+section[data-testid="stSidebar"] {{background:{_theme['sidebar']};border-left:1px solid {_theme['border']};}}
+.aman-hero {{background:{_theme['hero']};border:1px solid {_theme['hero_border']};border-radius:22px;padding:26px 30px;margin-bottom:18px;}}
+.aman-title {{font-size:2.1rem;font-weight:800;color:{_theme['hero_text']};margin:0;}}
+.aman-sub {{color:{_theme['hero_muted']};font-size:1rem;margin-top:8px;}}
+.aman-card {{background:{_theme['surface']};border:1px solid {_theme['border']};border-radius:18px;padding:18px;margin:8px 0;}}
+.small-muted {{color:{_theme['muted']};font-size:.9rem;}}
+div.stButton > button {{border-radius:12px;font-weight:700;min-height:{"58px" if _senior_mode else "42px"};font-size:{"1.15rem" if _senior_mode else "1rem"};}}
+.stMarkdown, .stText, p, label, input, textarea {{font-size:{_font_size + (4 if _senior_mode else 0)}px !important;}}
+{ "* {filter: contrast(1.12);} .aman-card {border-width:2px !important;}" if _senior_mode else "" }
+div[data-testid="stMetric"] {{background:{_theme['surface']};padding:14px;border:1px solid {_theme['border']};border-radius:14px;}}
+[data-testid="stAppViewContainer"] {{color:{_theme['text']};}}
 </style>
 """, unsafe_allow_html=True)
 
@@ -68,6 +102,14 @@ if "aman_language" not in st.session_state:
 # so changing the interface language never calls Gemini or consumes API quota.
 _TRANSLATIONS = {
 "لغة التطبيق / App language": {"en":"App language","ur":"ایپ کی زبان","hi":"ऐप की भाषा","bn":"অ্যাপের ভাষা","tl":"Wika ng app","id":"Bahasa aplikasi","fr":"Langue de l’application","tr":"Uygulama dili","zh-CN":"应用语言","ja":"アプリの言語","ko":"앱 언어"},
+"الإعدادات": {"en":"Settings","ur":"ترتیبات","hi":"सेटिंग्स","bn":"সেটিংস","tl":"Mga setting","id":"Pengaturan","fr":"Paramètres","tr":"Ayarlar","zh-CN":"设置","ja":"設定","ko":"설정"},
+"المظهر": {"en":"Appearance","ur":"ظاہری شکل","hi":"दिखावट","bn":"চেহারা","tl":"Hitsura","id":"Tampilan","fr":"Apparence","tr":"Görünüm","zh-CN":"外观","ja":"外観","ko":"모양"},
+"اختر سمة التطبيق": {"en":"Choose an app theme","ur":"ایپ کی تھیم منتخب کریں","hi":"ऐप थीम चुनें","bn":"অ্যাপের থিম বেছে নিন","tl":"Pumili ng tema ng app","id":"Pilih tema aplikasi","fr":"Choisissez un thème","tr":"Uygulama temasını seçin","zh-CN":"选择应用主题","ja":"アプリのテーマを選択","ko":"앱 테마 선택"},
+"المحيط الداكن": {"en":"Deep ocean","ur":"گہرا سمندر","hi":"गहरा महासागर","bn":"গভীর সমুদ্র","tl":"Malalim na karagatan","id":"Samudra gelap","fr":"Océan profond","tr":"Derin okyanus","zh-CN":"深海蓝","ja":"深海","ko":"딥 오션"},
+"الفاتح": {"en":"Light","ur":"روشن","hi":"हल्का","bn":"হালকা","tl":"Maliwanag","id":"Terang","fr":"Clair","tr":"Açık","zh-CN":"浅色","ja":"ライト","ko":"라이트"},
+"منتصف الليل": {"en":"Midnight","ur":"آدھی رات","hi":"आधी रात","bn":"মধ্যরাত","tl":"Hatinggabi","id":"Tengah malam","fr":"Minuit","tr":"Gece yarısı","zh-CN":"午夜","ja":"ミッドナイト","ko":"미드나이트"},
+"الأخضر الهادئ": {"en":"Calm green","ur":"پرسکون سبز","hi":"शांत हरा","bn":"শান্ত সবুজ","tl":"Payapang berde","id":"Hijau tenang","fr":"Vert apaisant","tr":"Sakin yeşil","zh-CN":"宁静绿","ja":"穏やかな緑","ko":"차분한 녹색"},
+"يتغير مظهر التطبيق مباشرة عند اختيار سمة جديدة. لا تؤثر السمات على نتائج الفحص أو إعدادات الأمان.": {"en":"The app appearance changes immediately when you choose a theme. Themes do not affect scan results or security settings.","ur":"نئی تھیم منتخب کرنے پر ایپ کی شکل فوراً بدل جاتی ہے۔ تھیمز جانچ کے نتائج یا سیکیورٹی ترتیبات پر اثر انداز نہیں ہوتے۔","hi":"नई थीम चुनते ही ऐप का रूप बदल जाता है। थीम जाँच के परिणामों या सुरक्षा सेटिंग्स को प्रभावित नहीं करती।","bn":"নতুন থিম বেছে নিলে অ্যাপের চেহারা সঙ্গে সঙ্গে বদলে যায়। থিম স্ক্যানের ফল বা নিরাপত্তা সেটিংসে প্রভাব ফেলে না।","tl":"Agad na magbabago ang hitsura ng app kapag pumili ka ng bagong tema. Hindi naaapektuhan ng tema ang scan o seguridad.","id":"Tampilan aplikasi langsung berubah saat Anda memilih tema. Tema tidak memengaruhi hasil pemindaian atau pengaturan keamanan.","fr":"L’apparence change immédiatement lorsque vous choisissez un thème. Les thèmes n’affectent ni les analyses ni la sécurité.","tr":"Yeni bir tema seçtiğinizde uygulamanın görünümü hemen değişir. Temalar tarama sonuçlarını veya güvenlik ayarlarını etkilemez.","zh-CN":"选择新主题后，应用外观会立即更改。主题不会影响扫描结果或安全设置。","ja":"テーマを選ぶとアプリの外観がすぐに変わります。テーマはスキャン結果やセキュリティ設定に影響しません。","ko":"새 테마를 선택하면 앱 모양이 즉시 바뀝니다. 테마는 검사 결과나 보안 설정에 영향을 주지 않습니다."},
 "القائمة": {"en":"Menu","ur":"مینو","hi":"मेनू","bn":"মেনু","tl":"Menu","id":"Menu","fr":"Menu","tr":"Menü","zh-CN":"菜单","ja":"メニュー","ko":"메뉴"},
 "الرئيسية": {"en":"Home","ur":"ہوم","hi":"मुख्य पृष्ठ","bn":"হোম","tl":"Home","id":"Beranda","fr":"Accueil","tr":"Ana sayfa","zh-CN":"首页","ja":"ホーム","ko":"홈"},
 "تحليل الرسائل": {"en":"Message analysis","ur":"پیغامات کا تجزیہ","hi":"संदेश विश्लेषण","bn":"বার্তা বিশ্লেষণ","tl":"Pagsusuri ng mensahe","id":"Analisis pesan","fr":"Analyse des messages","tr":"Mesaj analizi","zh-CN":"消息分析","ja":"メッセージ分析","ko":"메시지 분석"},
@@ -136,6 +178,36 @@ _TRANSLATIONS = {
 "فعّل المصادقة متعددة العوامل واستخدم كلمات مرور مختلفة.": {"en":"Enable multi-factor authentication and use different passwords.","ur":"ملٹی فیکٹر تصدیق فعال کریں اور مختلف پاس ورڈ استعمال کریں۔","hi":"मल्टी-फ़ैक्टर प्रमाणीकरण चालू करें और अलग-अलग पासवर्ड उपयोग करें।","bn":"মাল্টি-ফ্যাক্টর অথেনটিকেশন চালু করুন এবং আলাদা পাসওয়ার্ড ব্যবহার করুন।","tl":"I-enable ang multi-factor authentication at gumamit ng magkakaibang password.","id":"Aktifkan autentikasi multifaktor dan gunakan kata sandi yang berbeda.","fr":"Activez l’authentification multifacteur et utilisez des mots de passe différents.","tr":"Çok faktörlü kimlik doğrulamayı etkinleştirin ve farklı parolalar kullanın.","zh-CN":"启用多重身份验证，并为不同账户使用不同密码。","ja":"多要素認証を有効にし、異なるパスワードを使用してください。","ko":"다중 인증을 활성화하고 서로 다른 비밀번호를 사용하세요."},
 "إذا أدخلت بياناتك في موقع مشبوه، تواصل فوراً مع البنك أو الجهة المعنية من قنواتها الرسمية.": {"en":"If you entered your details on a suspicious site, contact your bank or the relevant organization immediately through its official channels.","ur":"اگر آپ نے مشکوک ویب سائٹ پر اپنی معلومات درج کی ہیں تو فوراً بینک یا متعلقہ ادارے سے اس کے سرکاری ذرائع کے ذریعے رابطہ کریں۔","hi":"यदि आपने किसी संदिग्ध साइट पर अपनी जानकारी दर्ज की है, तो तुरंत आधिकारिक माध्यमों से बैंक या संबंधित संस्था से संपर्क करें।","bn":"সন্দেহজনক সাইটে তথ্য দিলে অবিলম্বে অফিসিয়াল মাধ্যমে ব্যাংক বা সংশ্লিষ্ট প্রতিষ্ঠানের সঙ্গে যোগাযোগ করুন।","tl":"Kung inilagay mo ang iyong impormasyon sa kahina-hinalang site, makipag-ugnayan agad sa bangko o kinauukulang organisasyon sa opisyal nitong mga channel.","id":"Jika Anda memasukkan data di situs mencurigakan, segera hubungi bank atau organisasi terkait melalui saluran resminya.","fr":"Si vous avez saisi vos données sur un site suspect, contactez immédiatement votre banque ou l’organisme concerné par ses canaux officiels.","tr":"Bilgilerinizi şüpheli bir siteye girdiyseniz bankanızla veya ilgili kurumla resmi kanallarından hemen iletişime geçin.","zh-CN":"如果您在可疑网站输入了个人信息，请立即通过官方渠道联系银行或相关机构。","ja":"不審なサイトに情報を入力した場合は、直ちに公式窓口から銀行または関係機関に連絡してください。","ko":"의심스러운 사이트에 정보를 입력했다면 공식 채널을 통해 은행이나 관련 기관에 즉시 연락하세요."},
 "لا تعتبر نتيجة الفحص النظيفة ضماناً؛ قد تكون التهديدات جديدة أو غير معروفة لقواعد الفحص.": {"en":"A clean scan is not a guarantee; threats may be new or unknown to the scanning rules.","ur":"صاف نتیجہ ضمانت نہیں ہے؛ خطرات نئے یا جانچ کے قواعد کے لیے نامعلوم ہو سکتے ہیں۔","hi":"साफ़ जाँच परिणाम गारंटी नहीं है; खतरे नए हो सकते हैं या जाँच नियमों के लिए अज्ञात हो सकते हैं।","bn":"পরিষ্কার স্ক্যান ফলাফল নিরাপত্তার নিশ্চয়তা নয়; হুমকি নতুন বা পরীক্ষার নিয়মের অজানা হতে পারে।","tl":"Hindi garantiya ang malinis na resulta; maaaring bago o hindi kilala ng mga tuntunin sa pag-scan ang mga banta.","id":"Hasil pemindaian bersih bukan jaminan; ancaman mungkin baru atau belum dikenal oleh aturan pemindaian.","fr":"Un résultat d’analyse sans menace n’est pas une garantie ; les menaces peuvent être nouvelles ou inconnues des règles d’analyse.","tr":"Temiz tarama sonucu garanti değildir; tehditler yeni olabilir veya tarama kurallarınca bilinmiyor olabilir.","zh-CN":"扫描结果干净并不代表绝对安全；威胁可能是新出现的，或扫描规则尚不认识。","ja":"脅威が検出されなくても安全の保証にはなりません。新しい脅威や検査ルールで未知の脅威が存在する可能性があります。","ko":"검사 결과가 깨끗해도 안전을 보장하지 않습니다. 위협이 새롭거나 검사 규칙에 알려지지 않았을 수 있습니다."},
+
+"حجم الخط": {"en":"Font size","ur":"فونٹ سائز","hi":"फ़ॉन्ट आकार","bn":"ফন্টের আকার","tl":"Laki ng font","id":"Ukuran font","fr":"Taille de police","tr":"Yazı boyutu","zh-CN":"字体大小","ja":"文字サイズ","ko":"글꼴 크기"},
+"صغير": {"en":"Small","ur":"چھوٹا","hi":"छोटा","bn":"ছোট","tl":"Maliit","id":"Kecil","fr":"Petit","tr":"Küçük","zh-CN":"小","ja":"小","ko":"작게"},
+"متوسط": {"en":"Medium","ur":"درمیانہ","hi":"मध्यम","bn":"মাঝারি","tl":"Katamtaman","id":"Sedang","fr":"Moyen","tr":"Orta","zh-CN":"中","ja":"中","ko":"보통"},
+"كبير": {"en":"Large","ur":"بڑا","hi":"बड़ा","bn":"বড়","tl":"Malaki","id":"Besar","fr":"Grand","tr":"Büyük","zh-CN":"大","ja":"大","ko":"크게"},
+"الخصوصية والأمان": {"en":"Privacy & security","ur":"رازداری اور سیکیورٹی","hi":"गोपनीयता और सुरक्षा","bn":"গোপনীয়তা ও নিরাপত্তা","tl":"Privacy at seguridad","id":"Privasi & keamanan","fr":"Confidentialité et sécurité","tr":"Gizlilik ve güvenlik","zh-CN":"隐私与安全","ja":"プライバシーとセキュリティ","ko":"개인정보 및 보안"},
+"العائلة الموثوقة": {"en":"Trusted family","ur":"قابل اعتماد خاندان","hi":"विश्वसनीय परिवार","bn":"বিশ্বস্ত পরিবার","tl":"Pinagkakatiwalaang pamilya","id":"Keluarga tepercaya","fr":"Famille de confiance","tr":"Güvenilir aile","zh-CN":"可信家庭","ja":"信頼できる家族","ko":"신뢰할 수 있는 가족"},
+"إدارة أفراد العائلة": {"en":"Manage family members","ur":"خاندان کے افراد کا انتظام","hi":"परिवार के सदस्यों का प्रबंधन","bn":"পরিবারের সদস্য পরিচালনা","tl":"Pamahalaan ang mga miyembro ng pamilya","id":"Kelola anggota keluarga","fr":"Gérer les membres de la famille","tr":"Aile üyelerini yönet","zh-CN":"管理家庭成员","ja":"家族メンバーを管理","ko":"가족 구성원 관리"},
+"التنبيهات": {"en":"Notifications","ur":"اطلاعات","hi":"सूचनाएँ","bn":"বিজ্ঞপ্তি","tl":"Mga notification","id":"Notifikasi","fr":"Notifications","tr":"Bildirimler","zh-CN":"通知","ja":"通知","ko":"알림"},
+"الإعدادات العامة": {"en":"General settings","ur":"عام ترتیبات","hi":"सामान्य सेटिंग्स","bn":"সাধারণ সেটিংস","tl":"Pangkalahatang setting","id":"Pengaturan umum","fr":"Paramètres généraux","tr":"Genel ayarlar","zh-CN":"常规设置","ja":"一般設定","ko":"일반 설정"},
+"الوضع المريح لكبار السن": {"en":"Senior-friendly mode","ur":"بزرگوں کے لیے آسان موڈ","hi":"वरिष्ठ नागरिकों के लिए आसान मोड","bn":"বয়স্কদের জন্য সহজ মোড","tl":"Madaling mode para sa nakatatanda","id":"Mode ramah lansia","fr":"Mode confort pour seniors","tr":"Yaşlılar için rahat mod","zh-CN":"长者舒适模式","ja":"シニア向け快適モード","ko":"고령자 편의 모드"},
+"تفعيل الوضع المريح بضغطة واحدة": {"en":"Enable comfort mode with one tap","ur":"ایک بار دبانے سے آسان موڈ فعال کریں","hi":"एक टैप से आसान मोड चालू करें","bn":"এক ট্যাপে সহজ মোড চালু করুন","tl":"I-on sa isang tap ang madaling mode","id":"Aktifkan mode nyaman dengan satu ketukan","fr":"Activer le mode confort en un clic","tr":"Rahat modu tek dokunuşla etkinleştir","zh-CN":"一键开启舒适模式","ja":"ワンタップで快適モードを有効化","ko":"한 번의 탭으로 편의 모드 켜기"},
+"قراءة صوتية": {"en":"Read aloud","ur":"بلند آواز سے پڑھیں","hi":"ज़ोर से पढ़ें","bn":"উচ্চস্বরে পড়ুন","tl":"Basahin nang malakas","id":"Bacakan","fr":"Lire à voix haute","tr":"Sesli oku","zh-CN":"朗读","ja":"読み上げ","ko":"소리 내어 읽기"},
+"عن التطبيق": {"en":"About the app","ur":"ایپ کے بارے میں","hi":"ऐप के बारे में","bn":"অ্যাপ সম্পর্কে","tl":"Tungkol sa app","id":"Tentang aplikasi","fr":"À propos de l’application","tr":"Uygulama hakkında","zh-CN":"关于应用","ja":"アプリについて","ko":"앱 정보"},
+"إصدار التطبيق": {"en":"App version","ur":"ایپ ورژن","hi":"ऐप संस्करण","bn":"অ্যাপ সংস্করণ","tl":"Bersyon ng app","id":"Versi aplikasi","fr":"Version de l’application","tr":"Uygulama sürümü","zh-CN":"应用版本","ja":"アプリのバージョン","ko":"앱 버전"},
+"أضف فرداً من العائلة": {"en":"Add a family member","ur":"خاندان کا فرد شامل کریں","hi":"परिवार का सदस्य जोड़ें","bn":"পরিবারের সদস্য যোগ করুন","tl":"Magdagdag ng miyembro ng pamilya","id":"Tambah anggota keluarga","fr":"Ajouter un membre de la famille","tr":"Aile üyesi ekle","zh-CN":"添加家庭成员","ja":"家族メンバーを追加","ko":"가족 구성원 추가"},
+"الاسم": {"en":"Name","ur":"نام","hi":"नाम","bn":"নাম","tl":"Pangalan","id":"Nama","fr":"Nom","tr":"Ad","zh-CN":"姓名","ja":"名前","ko":"이름"},
+"صلة القرابة": {"en":"Relationship","ur":"رشتہ","hi":"रिश्ता","bn":"সম্পর্ক","tl":"Relasyon","id":"Hubungan","fr":"Lien","tr":"Yakınlık","zh-CN":"关系","ja":"続柄","ko":"관계"},
+"وسيلة التواصل": {"en":"Contact method","ur":"رابطے کا ذریعہ","hi":"संपर्क का तरीका","bn":"যোগাযোগের মাধ্যম","tl":"Paraan ng pakikipag-ugnayan","id":"Metode kontak","fr":"Moyen de contact","tr":"İletişim yöntemi","zh-CN":"联系方式","ja":"連絡方法","ko":"연락 방법"},
+"إضافة": {"en":"Add","ur":"شامل کریں","hi":"जोड़ें","bn":"যোগ করুন","tl":"Idagdag","id":"Tambah","fr":"Ajouter","tr":"Ekle","zh-CN":"添加","ja":"追加","ko":"추가"},
+"حذف": {"en":"Delete","ur":"حذف کریں","hi":"हटाएँ","bn":"মুছুন","tl":"Burahin","id":"Hapus","fr":"Supprimer","tr":"Sil","zh-CN":"删除","ja":"削除","ko":"삭제"},
+"لا توجد أسماء مضافة بعد.": {"en":"No members added yet.","ur":"ابھی کوئی فرد شامل نہیں کیا گیا۔","hi":"अभी कोई सदस्य नहीं जोड़ा गया है।","bn":"এখনও কোনো সদস্য যোগ করা হয়নি।","tl":"Wala pang idinagdag na miyembro.","id":"Belum ada anggota yang ditambahkan.","fr":"Aucun membre ajouté pour le moment.","tr":"Henüz üye eklenmedi.","zh-CN":"尚未添加成员。","ja":"メンバーはまだ追加されていません。","ko":"아직 추가된 구성원이 없습니다."},
+"هذه قائمة محلية داخل حسابك، ولا ترسل دعوات أو تنبيهات فعلية حالياً.": {"en":"This is a local list in your account; it does not send invitations or real notifications yet.","ur":"یہ آپ کے اکاؤنٹ کی مقامی فہرست ہے؛ فی الحال دعوت یا حقیقی اطلاع نہیں بھیجتی۔","hi":"यह आपके खाते की स्थानीय सूची है; यह अभी निमंत्रण या वास्तविक सूचनाएँ नहीं भेजती।","bn":"এটি আপনার অ্যাকাউন্টের স্থানীয় তালিকা; এটি এখনো আমন্ত্রণ বা বাস্তব বিজ্ঞপ্তি পাঠায় না।","tl":"Lokal na listahan ito sa account mo; hindi pa ito nagpapadala ng imbitasyon o totoong notification.","id":"Ini adalah daftar lokal di akun Anda; belum mengirim undangan atau notifikasi nyata.","fr":"Cette liste est locale à votre compte ; elle n’envoie pas encore d’invitations ni de notifications réelles.","tr":"Bu, hesabınızdaki yerel bir listedir; henüz davet veya gerçek bildirim göndermez.","zh-CN":"这是您账户中的本地列表，目前不会发送邀请或实际通知。","ja":"これはアカウント内のローカル一覧で、招待や実際の通知はまだ送信しません。","ko":"계정 내 로컬 목록이며 아직 초대나 실제 알림을 보내지 않습니다."},
+"تفضيلات التنبيه": {"en":"Notification preferences","ur":"اطلاع کی ترجیحات","hi":"सूचना प्राथमिकताएँ","bn":"বিজ্ঞপ্তি পছন্দ","tl":"Mga kagustuhan sa notification","id":"Preferensi notifikasi","fr":"Préférences de notification","tr":"Bildirim tercihleri","zh-CN":"通知偏好","ja":"通知設定","ko":"알림 기본 설정"},
+"تحديث التطبيق تلقائياً": {"en":"Automatic app updates","ur":"ایپ خودکار اپ ڈیٹس","hi":"ऐप स्वचालित अपडेट","bn":"স্বয়ংক্রিয় অ্যাপ আপডেট","tl":"Awtomatikong update ng app","id":"Pembaruan aplikasi otomatis","fr":"Mises à jour automatiques de l’application","tr":"Otomatik uygulama güncellemeleri","zh-CN":"应用自动更新","ja":"アプリの自動更新","ko":"앱 자동 업데이트"},
+"يتم نشر التحديثات عبر GitHub وStreamlit Cloud؛ هذا الخيار يحفظ تفضيلك ولا يتحكم بخادم الاستضافة.": {"en":"Updates are deployed through GitHub and Streamlit Cloud; this setting stores your preference but does not control the hosting server.","ur":"اپ ڈیٹس GitHub اور Streamlit Cloud کے ذریعے جاری ہوتی ہیں؛ یہ اختیار صرف آپ کی ترجیح محفوظ کرتا ہے، ہوسٹنگ سرور کو کنٹرول نہیں کرتا۔","hi":"अपडेट GitHub और Streamlit Cloud के माध्यम से तैनात होते हैं; यह विकल्प आपकी पसंद सहेजता है, होस्टिंग सर्वर को नियंत्रित नहीं करता।","bn":"আপডেট GitHub ও Streamlit Cloud-এর মাধ্যমে প্রকাশিত হয়; এই সেটিং আপনার পছন্দ সংরক্ষণ করে, হোস্টিং সার্ভার নিয়ন্ত্রণ করে না।","tl":"Inilalathala ang updates sa GitHub at Streamlit Cloud; sine-save lang ng setting na ito ang preference mo at hindi kinokontrol ang hosting server.","id":"Pembaruan diterapkan melalui GitHub dan Streamlit Cloud; pengaturan ini hanya menyimpan preferensi dan tidak mengontrol server hosting.","fr":"Les mises à jour sont déployées via GitHub et Streamlit Cloud ; ce réglage mémorise votre préférence sans contrôler l’hébergement.","tr":"Güncellemeler GitHub ve Streamlit Cloud üzerinden yayınlanır; bu ayar tercihinizi kaydeder, barındırma sunucusunu kontrol etmez.","zh-CN":"更新通过 GitHub 和 Streamlit Cloud 部署；此设置仅保存您的偏好，不控制托管服务器。","ja":"更新はGitHubとStreamlit Cloud経由で配信されます。この設定は希望を保存するだけで、ホスティングサーバーを制御しません。","ko":"업데이트는 GitHub 및 Streamlit Cloud를 통해 배포됩니다. 이 설정은 선호도만 저장하며 호스팅 서버를 제어하지 않습니다."},
+"قفل التطبيق الآن": {"en":"Lock the app now","ur":"ابھی ایپ لاک کریں","hi":"ऐप अभी लॉक करें","bn":"এখনই অ্যাপ লক করুন","tl":"I-lock ang app ngayon","id":"Kunci aplikasi sekarang","fr":"Verrouiller l’application maintenant","tr":"Uygulamayı şimdi kilitle","zh-CN":"立即锁定应用","ja":"今すぐアプリをロック","ko":"지금 앱 잠그기"},
+"تغيير كلمة المرور": {"en":"Change password","ur":"پاس ورڈ تبدیل کریں","hi":"पासवर्ड बदलें","bn":"পাসওয়ার্ড পরিবর্তন","tl":"Palitan ang password","id":"Ubah kata sandi","fr":"Changer le mot de passe","tr":"Şifreyi değiştir","zh-CN":"更改密码","ja":"パスワードを変更","ko":"비밀번호 변경"},
+"حذف سجل الفحوصات": {"en":"Delete scan history","ur":"جانچ کی تاریخ حذف کریں","hi":"जाँच इतिहास हटाएँ","bn":"স্ক্যানের ইতিহাস মুছুন","tl":"Burahin ang kasaysayan ng scan","id":"Hapus riwayat pemindaian","fr":"Supprimer l’historique des analyses","tr":"Tarama geçmişini sil","zh-CN":"删除扫描记录","ja":"スキャン履歴を削除","ko":"검사 기록 삭제"},
+"لا توجد صلاحية لإرسال تنبيهات للعائلة حالياً؛ يمكنك ضبط تفضيلات التنبيه داخل التطبيق.": {"en":"Family alerts cannot be sent yet; you can configure in-app notification preferences.","ur":"فی الحال خاندان کو اطلاعات نہیں بھیجی جا سکتیں؛ آپ ایپ کے اندر ترجیحات ترتیب دے سکتے ہیں۔","hi":"अभी परिवार को अलर्ट नहीं भेजे जा सकते; आप ऐप के भीतर सूचना प्राथमिकताएँ सेट कर सकते हैं।","bn":"এখনও পরিবারকে সতর্কবার্তা পাঠানো যায় না; আপনি অ্যাপের ভেতরে বিজ্ঞপ্তির পছন্দ নির্ধারণ করতে পারেন।","tl":"Hindi pa makakapagpadala ng alert sa pamilya; maaari mong ayusin ang in-app notification preferences.","id":"Peringatan keluarga belum dapat dikirim; Anda dapat mengatur preferensi notifikasi di aplikasi.","fr":"Les alertes familiales ne peuvent pas encore être envoyées ; vous pouvez régler les préférences dans l’application.","tr":"Aile uyarıları henüz gönderilemiyor; uygulama içi bildirim tercihlerini ayarlayabilirsiniz.","zh-CN":"目前无法向家人发送提醒；您可以设置应用内通知偏好。","ja":"家族への通知はまだ送信できません。アプリ内通知の設定は変更できます。","ko":"아직 가족 알림을 보낼 수 없습니다. 앱 내 알림 기본 설정을 조정할 수 있습니다."},
 }
 
 def tr(value):
@@ -199,6 +271,12 @@ def db():
         id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL, scan_type TEXT,
         input_preview TEXT, score INTEGER, level TEXT, result_json TEXT,
         created_at TEXT NOT NULL)""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS user_settings(
+        username TEXT PRIMARY KEY, settings_json TEXT NOT NULL DEFAULT '{}')""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS family_members(
+        id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL,
+        member_name TEXT NOT NULL, relationship TEXT, contact TEXT,
+        created_at TEXT NOT NULL)""")
     conn.commit()
     return conn
 
@@ -242,6 +320,46 @@ def get_history(username):
     rows = conn.execute("SELECT scan_type,input_preview,score,level,created_at,result_json FROM scans WHERE username=? ORDER BY id DESC LIMIT 100", (username,)).fetchall()
     conn.close()
     return rows
+
+
+def get_user_settings(username):
+    conn = db()
+    row = conn.execute("SELECT settings_json FROM user_settings WHERE username=?", (username,)).fetchone()
+    conn.close()
+    try:
+        return json.loads(row[0]) if row else {}
+    except Exception:
+        return {}
+
+
+def save_user_settings(username, settings):
+    conn = db()
+    conn.execute("INSERT INTO user_settings(username,settings_json) VALUES(?,?) ON CONFLICT(username) DO UPDATE SET settings_json=excluded.settings_json",
+                 (username, json.dumps(settings, ensure_ascii=False)))
+    conn.commit()
+    conn.close()
+
+
+def get_family_members(username):
+    conn = db()
+    rows = conn.execute("SELECT id,member_name,relationship,contact FROM family_members WHERE username=? ORDER BY id", (username,)).fetchall()
+    conn.close()
+    return rows
+
+
+def add_family_member(username, name, relationship, contact):
+    conn = db()
+    conn.execute("INSERT INTO family_members(username,member_name,relationship,contact,created_at) VALUES(?,?,?,?,?)",
+                 (username, name, relationship, contact, datetime.now().isoformat(timespec="seconds")))
+    conn.commit()
+    conn.close()
+
+
+def delete_family_member(username, member_id):
+    conn = db()
+    conn.execute("DELETE FROM family_members WHERE id=? AND username=?", (member_id, username))
+    conn.commit()
+    conn.close()
 
 
 def secrets_get(key, default=""):
@@ -516,6 +634,18 @@ if "user" not in st.session_state:
 if "last_result" not in st.session_state:
     st.session_state.last_result = None
 
+if st.session_state.user and st.session_state.get("aman_settings_loaded_for") != st.session_state.user:
+    _saved = get_user_settings(st.session_state.user)
+    st.session_state.aman_theme = _saved.get("theme", st.session_state.get("aman_theme", "المحيط الداكن"))
+    st.session_state.aman_language = _saved.get("language", st.session_state.get("aman_language", "ar"))
+    st.session_state.aman_font_size = int(_saved.get("font_size", 16))
+    st.session_state.aman_senior_mode = bool(_saved.get("senior_mode", False))
+    st.session_state.aman_notify_scan = bool(_saved.get("notify_scan", True))
+    st.session_state.aman_notify_security = bool(_saved.get("notify_security", True))
+    st.session_state.aman_auto_update = bool(_saved.get("auto_update", True))
+    st.session_state.aman_settings_loaded_for = st.session_state.user
+    st.rerun()
+
 with st.sidebar:
     logo_path = Path("logo.png")
     if logo_path.exists():
@@ -538,12 +668,16 @@ with st.sidebar:
     selected_language_code = LANGUAGES[selected_language_name]
     if selected_language_code != st.session_state.get("aman_language", "ar"):
         st.session_state.aman_language = selected_language_code
+        if st.session_state.get("user"):
+            _prefs = get_user_settings(st.session_state.user)
+            _prefs["language"] = selected_language_code
+            save_user_settings(st.session_state.user, _prefs)
     if st.session_state.user:
         st.success(f"مرحباً، {st.session_state.user}")
         if st.button("تسجيل الخروج", use_container_width=True):
             st.session_state.user = None
             st.rerun()
-    page = st.radio("القائمة", ["الرئيسية", "تحليل الرسائل", "فحص الروابط", "فحص الصور والملفات", "سجل الفحوصات", "نصائح الحماية", "عن أمان"])
+    page = st.radio("القائمة", ["الرئيسية", "تحليل الرسائل", "فحص الروابط", "فحص الصور والملفات", "سجل الفحوصات", "نصائح الحماية", "الإعدادات", "عن أمان"])
 
 if not st.session_state.user:
     st.markdown('<div class="aman-hero"><p class="aman-title">أمان AMAN</p><p class="aman-sub">حلّل الرسائل والروابط والملفات المشبوهة قبل التفاعل معها.</p></div>', unsafe_allow_html=True)
@@ -694,6 +828,153 @@ elif page == "نصائح الحماية":
     ]
     for tip in tips:
         st.markdown(f"- {tr(tip)}")
+
+elif page == "الإعدادات":
+    st.markdown(tr("## الإعدادات"))
+    saved = get_user_settings(st.session_state.user)
+
+    # One-touch accessibility mode
+    st.subheader(tr("الوضع المريح لكبار السن"))
+    senior_now = bool(st.session_state.get("aman_senior_mode", False))
+    senior_choice = st.toggle(tr("تفعيل الوضع المريح بضغطة واحدة"), value=senior_now, key="aman_senior_toggle")
+    if senior_choice != senior_now:
+        st.session_state.aman_senior_mode = senior_choice
+        st.session_state.aman_font_size = 22 if senior_choice else 16
+        if senior_choice:
+            st.session_state.aman_theme = "الفاتح"
+        save_user_settings(st.session_state.user, {
+            "theme": st.session_state.aman_theme, "language": st.session_state.get("aman_language", "ar"),
+            "font_size": st.session_state.aman_font_size, "senior_mode": senior_choice,
+            "notify_scan": st.session_state.get("aman_notify_scan", True),
+            "notify_security": st.session_state.get("aman_notify_security", True),
+            "auto_update": st.session_state.get("aman_auto_update", True)})
+        st.rerun()
+    if senior_choice:
+        st.success("تم تفعيل الوضع المريح: خط أكبر، أزرار أوضح، تباين أعلى، وقراءة صوتية متاحة أدناه.")
+    speech_text = "أهلاً بك في تطبيق أمان. يمكنك من الإعدادات تغيير المظهر واللغة وحجم الخط، وإدارة الخصوصية والعائلة الموثوقة والتنبيهات."
+    import html as _html
+    safe_speech = _html.escape(speech_text).replace("'", "&#39;")
+    components.html(f"""<div style='font-family:Arial,sans-serif;padding:8px'><button onclick="(function(){{var u=new SpeechSynthesisUtterance('{safe_speech}');u.lang='ar-SA';u.rate=0.88;window.speechSynthesis.cancel();window.speechSynthesis.speak(u);}})()" style='padding:12px 22px;border-radius:10px;border:0;background:#087f9c;color:white;font-size:18px;cursor:pointer'>تشغيل القراءة الصوتية</button></div>""", height=58)
+
+    with st.expander(tr("المظهر"), expanded=True):
+        theme_names = list(THEMES.keys())
+        current_theme = st.session_state.get("aman_theme", "المحيط الداكن")
+        selected_theme = st.selectbox(tr("اختر سمة التطبيق"), options=theme_names,
+            index=theme_names.index(current_theme) if current_theme in theme_names else 0,
+            key="aman_theme_selector", format_func=lambda name: tr(name))
+        if selected_theme != st.session_state.get("aman_theme"):
+            st.session_state.aman_theme = selected_theme
+            save_user_settings(st.session_state.user, {**saved, "theme": selected_theme})
+            st.rerun()
+        current_font = int(st.session_state.get("aman_font_size", 16))
+        font_options = {tr("صغير"):14, tr("متوسط"):16, tr("كبير"):20}
+        font_label = st.selectbox(tr("حجم الخط"), list(font_options.keys()),
+            index=list(font_options.values()).index(current_font) if current_font in font_options.values() else 1,
+            key="aman_font_selector")
+        if font_options[font_label] != current_font:
+            st.session_state.aman_font_size = font_options[font_label]
+            save_user_settings(st.session_state.user, {**saved, "font_size": font_options[font_label]})
+            st.rerun()
+        st.caption("لغة التطبيق تُختار من القائمة الثابتة في الشريط الجانبي.")
+
+    with st.expander(tr("الخصوصية والأمان"), expanded=False):
+        st.markdown("**قفل الحساب**")
+        st.caption("يتطلب أمان تسجيل الدخول للوصول إلى الحساب. يمكنك قفل الجلسة فوراً بتسجيل الخروج.")
+        if st.button(tr("قفل التطبيق الآن"), use_container_width=True):
+            st.session_state.user = None
+            st.session_state.aman_settings_loaded_for = None
+            st.rerun()
+        st.markdown("**بيانات الحساب**")
+        with st.form("aman_change_password_form"):
+            old_pw = st.text_input("كلمة المرور الحالية", type="password")
+            new_pw = st.text_input("كلمة المرور الجديدة (8 أحرف على الأقل)", type="password")
+            confirm_pw = st.text_input("تأكيد كلمة المرور الجديدة", type="password")
+            change_pw = st.form_submit_button(tr("تغيير كلمة المرور"))
+        if change_pw:
+            if not verify_user(st.session_state.user, old_pw):
+                st.error("كلمة المرور الحالية غير صحيحة.")
+            elif len(new_pw) < 8:
+                st.error("كلمة المرور الجديدة يجب ألا تقل عن 8 أحرف.")
+            elif new_pw != confirm_pw:
+                st.error("كلمتا المرور غير متطابقتين.")
+            else:
+                conn = db()
+                salt = secrets.token_hex(16)
+                conn.execute("UPDATE users SET salt=?,password_hash=? WHERE username=?",
+                    (salt, password_hash(new_pw, salt), st.session_state.user))
+                conn.commit(); conn.close()
+                st.success("تم تغيير كلمة المرور بنجاح.")
+        st.markdown("**إدارة البيانات**")
+        if st.button(tr("حذف سجل الفحوصات"), type="secondary"):
+            st.session_state.aman_confirm_delete_history = True
+        if st.session_state.get("aman_confirm_delete_history"):
+            st.warning("سيتم حذف سجل الفحوصات لهذا الحساب فقط. لا يمكن التراجع عن هذه العملية.")
+            c1, c2 = st.columns(2)
+            if c1.button("تأكيد الحذف", type="primary"):
+                conn = db(); conn.execute("DELETE FROM scans WHERE username=?", (st.session_state.user,)); conn.commit(); conn.close()
+                st.session_state.aman_confirm_delete_history = False
+                st.success("تم حذف سجل الفحوصات.")
+            if c2.button("إلغاء"):
+                st.session_state.aman_confirm_delete_history = False
+
+    with st.expander(tr("العائلة الموثوقة"), expanded=False):
+        st.subheader(tr("إدارة أفراد العائلة"))
+        st.caption(tr("هذه قائمة محلية داخل حسابك، ولا ترسل دعوات أو تنبيهات فعلية حالياً."))
+        with st.form("aman_add_family_form", clear_on_submit=True):
+            member_name = st.text_input(tr("الاسم"))
+            relationship = st.text_input(tr("صلة القرابة"))
+            contact = st.text_input(tr("وسيلة التواصل"), help="اختياري؛ لا تُدخل معلومات لا ترغب في حفظها داخل حسابك.")
+            add_member = st.form_submit_button(tr("إضافة"))
+        if add_member:
+            if member_name.strip():
+                add_family_member(st.session_state.user, member_name.strip(), relationship.strip(), contact.strip())
+                st.success("تمت إضافة فرد العائلة.")
+                st.rerun()
+            else:
+                st.error("اكتب اسم فرد العائلة أولاً.")
+        members = get_family_members(st.session_state.user)
+        if not members:
+            st.info(tr("لا توجد أسماء مضافة بعد."))
+        for member_id, member_name, relationship, contact in members:
+            c1, c2 = st.columns([4,1])
+            c1.write(f"**{member_name}** · {relationship or '—'} · {contact or '—'}")
+            if c2.button(tr("حذف"), key=f"delete_family_{member_id}"):
+                delete_family_member(st.session_state.user, member_id)
+                st.rerun()
+
+    with st.expander(tr("التنبيهات"), expanded=False):
+        st.subheader(tr("تفضيلات التنبيه"))
+        st.session_state.aman_notify_scan = st.toggle("تنبيه عند اكتمال الفحص", value=st.session_state.get("aman_notify_scan", True), key="aman_notify_scan_toggle")
+        st.session_state.aman_notify_security = st.toggle("تنبيه عند اكتشاف خطر مرتفع", value=st.session_state.get("aman_notify_security", True), key="aman_notify_security_toggle")
+        st.caption(tr("لا توجد صلاحية لإرسال تنبيهات للعائلة حالياً؛ يمكنك ضبط تفضيلات التنبيه داخل التطبيق."))
+        if st.button("حفظ تفضيلات التنبيه"):
+            save_user_settings(st.session_state.user, {**saved,
+                "theme": st.session_state.get("aman_theme", "المحيط الداكن"),
+                "language": st.session_state.get("aman_language", "ar"),
+                "font_size": st.session_state.get("aman_font_size", 16),
+                "senior_mode": st.session_state.get("aman_senior_mode", False),
+                "notify_scan": st.session_state.aman_notify_scan,
+                "notify_security": st.session_state.aman_notify_security,
+                "auto_update": st.session_state.get("aman_auto_update", True)})
+            st.success("تم حفظ تفضيلات التنبيه.")
+
+    with st.expander(tr("الإعدادات العامة"), expanded=False):
+        auto_update = st.toggle(tr("تحديث التطبيق تلقائياً"), value=st.session_state.get("aman_auto_update", True), key="aman_auto_update_toggle")
+        st.session_state.aman_auto_update = auto_update
+        st.caption(tr("يتم نشر التحديثات عبر GitHub وStreamlit Cloud؛ هذا الخيار يحفظ تفضيلك ولا يتحكم بخادم الاستضافة."))
+        if st.button("حفظ الإعدادات العامة"):
+            save_user_settings(st.session_state.user, {**saved,
+                "theme": st.session_state.get("aman_theme", "المحيط الداكن"),
+                "language": st.session_state.get("aman_language", "ar"),
+                "font_size": st.session_state.get("aman_font_size", 16),
+                "senior_mode": st.session_state.get("aman_senior_mode", False),
+                "notify_scan": st.session_state.get("aman_notify_scan", True),
+                "notify_security": st.session_state.get("aman_notify_security", True),
+                "auto_update": auto_update})
+            st.success("تم حفظ الإعدادات العامة.")
+        st.markdown(f"**{tr('عن التطبيق')}**")
+        st.write(f"{tr('إصدار التطبيق')}: {APP_VERSION}")
+        st.write("أمان (AMAN) — مساعد توعوي لتحليل مؤشرات التصيد والاحتيال الرقمي.")
 
 else:
     st.markdown(tr("## عن أمان"))
