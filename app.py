@@ -720,7 +720,7 @@ with st.sidebar:
         if st.button("تسجيل الخروج", use_container_width=True):
             st.session_state.user = None
             st.rerun()
-    page = st.radio("القائمة", ["الرئيسية", "تحليل الرسائل", "فحص الروابط", "فحص الصور والملفات", "سجل الفحوصات", "نصائح الحماية", "الإعدادات", "عن أمان"])
+    page = st.radio("القائمة", ["الرئيسية", "الفحص الشامل", "سجل الفحوصات", "نصائح الحماية", "الإعدادات", "عن أمان"])
 
 if not st.session_state.user:
     st.markdown('<div class="aman-hero"><p class="aman-title">أمان AMAN</p><p class="aman-sub">حلّل الرسائل والروابط والملفات المشبوهة قبل التفاعل معها.</p></div>', unsafe_allow_html=True)
@@ -757,10 +757,7 @@ if not st.session_state.user:
 
 if page == "الرئيسية":
     st.markdown('<div class="aman-hero"><p class="aman-title">مرحباً بك في أمان</p><p class="aman-sub">فحص متعدد الطبقات للرسائل والروابط والصور والملفات، مع توضيح الأدلة وحدود كل فحص.</p></div>', unsafe_allow_html=True)
-    cols = st.columns(3)
-    cols[0].markdown('<div class="aman-card"><h3>تحليل الرسائل</h3><p class="small-muted">كشف مؤشرات التصيد والهندسة الاجتماعية وطلبات البيانات الحساسة.</p></div>', unsafe_allow_html=True)
-    cols[1].markdown('<div class="aman-card"><h3>فحص الروابط</h3><p class="small-muted">تحليل محلي والتحقق الاختياري من سمعة الرابط.</p></div>', unsafe_allow_html=True)
-    cols[2].markdown('<div class="aman-card"><h3>فحص الملفات</h3><p class="small-muted">بصمة SHA-256 وفحص ClamAV وYARA عند توفرهما.</p></div>', unsafe_allow_html=True)
+    st.markdown('<div class="aman-card"><h3>الفحص الشامل في مكان واحد</h3><p class="small-muted">اكتب رسالة أو رابطاً، وأرفق صورة أو ملفاً اختيارياً، ثم اضغط زر الفحص. لا توجد خانات فحص منفصلة.</p></div>', unsafe_allow_html=True)
     st.warning("أمان أداة مساعدة ولا تضمن اكتشاف جميع التهديدات. النتيجة المنخفضة أو عدم العثور على تهديد لا يثبتان السلامة.")
     history = get_history(st.session_state.user)
     a, b, c = st.columns(3)
@@ -768,80 +765,90 @@ if page == "الرئيسية":
     b.metric(tr("فحوصات مرتفعة الخطورة"), sum(1 for row in history if row[3] == "مرتفع"))
     c.metric(tr("نوع التخزين"), tr("SQLite محلي"))
 
-elif page == "تحليل الرسائل":
-    st.markdown(tr("## تحليل الرسائل"))
-    st.write("الصق الرسالة كما وصلتك. احذف أي كلمات مرور أو رموز تحقق حقيقية قبل الفحص.")
-    message = st.text_area("نص الرسالة", height=190, placeholder="الصق الرسالة هنا...")
-    if st.button("ابدأ التحليل", type="primary", use_container_width=True):
-        if not message.strip():
-            st.error("أدخل نص الرسالة أولاً.")
-        else:
-            result, err = run_text_analysis(message.strip(), st.session_state.user)
-            st.session_state.last_result = result
-            render_result(result)
-            if err:
-                st.caption(err)
+elif page == "الفحص الشامل":
+    st.markdown(tr("## الفحص الشامل"))
+    st.markdown(
+        "<div style='font-size:1.12rem;font-weight:700;margin:8px 0 12px'>"
+        "ضع الرسالة أو الرابط هنا، ويمكنك أيضاً إرفاق صورة أو ملف في الخانة نفسها. "
+        "لا تحتاج إلى اختيار نوع الفحص.</div>",
+        unsafe_allow_html=True,
+    )
 
-elif page == "فحص الروابط":
-    st.markdown(tr("## فحص الروابط"))
-    url = st.text_input("أدخل الرابط الكامل", placeholder="https://example.com")
-    st.caption("لن يفتح أمان الرابط. قد يُرسل الرابط إلى Google Safe Browsing إذا أضفت مفتاح الخدمة.")
-    if st.button("افحص الرابط", type="primary", use_container_width=True):
-        parsed = urlparse(url.strip())
-        if parsed.scheme not in ("http", "https") or not parsed.hostname:
-            st.error("أدخل رابطاً صحيحاً يبدأ بـ http:// أو https://")
-        else:
-            local = local_scan(url.strip())
-            with st.spinner("جارٍ فحص سمعة الرابط..."):
-                external = safe_browsing_check(url.strip())
-            result = combine_findings(local, url_checks=[external])
-            result["suspicious_items"] = list(dict.fromkeys(result["suspicious_items"] + [url.strip()]))
-            result["recommendation"] = "لا تدخل بياناتك عبر الرابط. افتح الموقع الرسمي بكتابة عنوانه بنفسك."
-            save_scan(st.session_state.user, "رابط", url.strip(), result)
-            render_result(result)
+    # واجهة موحدة وواضحة: خانة كتابة واحدة + مرفق اختياري في نفس الصفحة.
+    scan_text = st.text_area(
+        "اكتب الرسالة أو الصق الرابط",
+        height=220 if st.session_state.get("aman_senior_mode") else 180,
+        placeholder="الصق هنا الرسالة أو الرابط الذي تريد التأكد منه...",
+        key="aman_unified_scan_text",
+    )
+    uploaded = st.file_uploader(
+        "إرفاق صورة أو ملف (اختياري)",
+        type=["png", "jpg", "jpeg", "webp", "pdf", "txt", "docx", "xlsx", "zip", "exe", "dll", "js", "ps1", "bat"],
+        help=f"يمكنك ترك هذا الحقل فارغاً. الحد الأقصى {MAX_UPLOAD_MB} ميجابايت.",
+        key="aman_unified_scan_file",
+    )
 
-elif page == "فحص الصور والملفات":
-    st.markdown(tr("## فحص الصور والملفات"))
-    uploaded = st.file_uploader("ارفع صورة أو ملفاً للفحص", type=["png", "jpg", "jpeg", "webp", "pdf", "txt", "docx", "xlsx", "zip", "exe", "dll", "js", "ps1", "bat"], help=f"الحد الأقصى {MAX_UPLOAD_MB} ميجابايت")
-    if uploaded:
-        data = uploaded.getvalue()
-        if len(data) > MAX_UPLOAD_MB * 1024 * 1024:
+    if uploaded is not None:
+        file_data = uploaded.getvalue()
+        if len(file_data) > MAX_UPLOAD_MB * 1024 * 1024:
             st.error("حجم الملف أكبر من الحد المسموح.")
+            file_data = None
         else:
-            sha = hashlib.sha256(data).hexdigest()
-            st.write("**اسم الملف:**", uploaded.name)
-            st.write("**حجم الملف:**", f"{len(data) / 1024:.1f} KB")
-            st.write("**بصمة SHA-256:**")
-            st.code(sha, language=None)
-            is_image = uploaded.type.startswith("image/")
-            extracted_text, extract_error = "", None
-            if is_image:
-                st.image(data, caption="معاينة الصورة", use_container_width=True)
-                extracted_text, extract_error = extract_ocr(data)
+            st.success(f"تم إرفاق الملف: {uploaded.name}")
+            if uploaded.type and uploaded.type.startswith("image/"):
+                st.image(file_data, caption="معاينة الصورة المرفقة", use_container_width=True)
+
+    if st.button("ابدأ الفحص الشامل", type="primary", use_container_width=True):
+        if not scan_text.strip() and uploaded is None:
+            st.error("اكتب رسالة أو رابطاً، أو أرفق صورة أو ملفاً أولاً.")
+        elif uploaded is not None and file_data is None:
+            st.error("يرجى اختيار ملف أصغر من الحد المسموح.")
+        else:
+            content = scan_text.strip()
+            extracted_text = ""
+            file_is_image = False
+            file_sha = None
+            av = yr = None
+            image_payload = None
+            image_mime = "image/jpeg"
+
+            if uploaded is not None:
+                file_sha = hashlib.sha256(file_data).hexdigest()
+                file_is_image = bool(uploaded.type and uploaded.type.startswith("image/"))
+                av = clamav_scan(file_data, uploaded.name)
+                yr = yara_scan(file_data)
+                if file_is_image:
+                    extracted_text, extract_error = extract_ocr(file_data)
+                    image_payload = file_data
+                    image_mime = uploaded.type or "image/jpeg"
+                else:
+                    extracted_text, extract_error = extract_document_text(file_data, uploaded.name)
+                if extracted_text.strip():
+                    content = (content + "\n" + extracted_text).strip()
+                elif extract_error:
+                    st.warning(extract_error)
+
+            if not content and image_payload is None:
+                st.error("لم أتمكن من قراءة نص من الملف. جرّب صورة أو ملفاً أوضح، أو اكتب النص في الخانة.")
             else:
-                extracted_text, extract_error = extract_document_text(data, uploaded.name)
-            if extracted_text:
-                with st.expander("عرض النص المستخرج"):
-                    st.text_area("النص المستخرج", value=extracted_text, height=150, disabled=True)
-            if extract_error:
-                st.caption(extract_error)
-            if st.button("ابدأ فحص الملف", type="primary", use_container_width=True):
-                with st.spinner("يتم فحص الملف محلياً..."):
-                    av = clamav_scan(data, uploaded.name)
-                    yr = yara_scan(data)
-                    ai, ai_error = (None, None)
-                    if is_image:
-                        ai, ai_error = gemini_analyze(extracted_text or "صورة مرفقة دون نص مستخرج.", data, uploaded.type or "image/jpeg", st.session_state.get("aman_language", "ar"))
-                    elif extracted_text.strip():
-                        ai, ai_error = gemini_analyze(extracted_text, target_language=st.session_state.get("aman_language", "ar"))
-                local = local_scan(extracted_text or "")
-                result = combine_findings(local, ai, av=av, yara_result=yr)
-                result["file_sha256"] = sha
-                result["file_name"] = uploaded.name
-                if ai_error:
-                    result["ai_error"] = ai_error
-                save_scan(st.session_state.user, "صورة" if is_image else "ملف", uploaded.name, result)
-                st.markdown(tr("نتيجة فحص الملف"))
+                with st.spinner("جارٍ فحص الرسالة والرابط والمرفق معاً..."):
+                    local = local_scan(content or "صورة مرفقة دون نص مستخرج.")
+                    ai, ai_error = gemini_analyze(
+                        content or "حلّل الصورة المرفقة بحثاً عن مؤشرات احتيال.",
+                        image_payload,
+                        image_mime,
+                        st.session_state.get("aman_language", "ar"),
+                    )
+                    url_checks = [safe_browsing_check(u) for u in local.get("urls", [])]
+                    result = combine_findings(local, ai, url_checks=url_checks, av=av, yara_result=yr)
+                    if ai_error:
+                        result["ai_error"] = ai_error
+                    if uploaded is not None:
+                        result["file_name"] = uploaded.name
+                        result["file_sha256"] = file_sha
+                    scan_kind = "مختلط" if uploaded is not None and content else ("صورة" if file_is_image else ("ملف" if uploaded is not None else "رسالة ورابط"))
+                    save_scan(st.session_state.user, scan_kind, content or uploaded.name, result)
+                    st.session_state.last_result = result
                 render_result(result)
 
 elif page == "سجل الفحوصات":
