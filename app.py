@@ -74,6 +74,9 @@ def _translate_cached(text, lang, model, key):
     if genai is None or types is None:
         raise RuntimeError("google-genai is not installed or could not be imported")
     client = genai.Client(api_key=key)
+    # Translation uses a separate, lightweight model; the analysis model setting
+    # remains independent and can continue using GEMINI_MODEL.
+    translation_model = secrets_get("GEMINI_TRANSLATION_MODEL", "gemini-3.5-flash-lite")
     prompt = (
         f"Translate the following user-interface text from Arabic to {LANGUAGE_NAMES[lang]}. "
         "Return only the translation. Preserve HTML tags, Markdown, placeholders, URLs, "
@@ -82,7 +85,7 @@ def _translate_cached(text, lang, model, key):
         f"SOURCE TEXT:\n{text}"
     )
     response = client.models.generate_content(
-        model=model,
+        model=translation_model,
         contents=prompt,
         config=types.GenerateContentConfig(temperature=0.0),
     )
@@ -99,7 +102,7 @@ def tr(value):
         return _translate_cached(
             value,
             st.session_state.aman_language,
-            secrets_get("GEMINI_MODEL", DEFAULT_MODEL),
+            secrets_get("GEMINI_TRANSLATION_MODEL", "gemini-3.5-flash-lite"),
             secrets_get("GEMINI_API_KEY"),
         )
     except Exception as exc:
@@ -108,71 +111,59 @@ def tr(value):
         return value
 
 def _install_translation_wrappers():
-    def wrap(name):
-        original = getattr(st, name, None)
-        if original is None: return
-        def call(*args, **kwargs):
-            args = list(args)
-            if args and isinstance(args[0], str) and "<style" not in args[0].lower():
-                args[0] = tr(args[0])
-            for k in ("label","placeholder","help"):
-                if isinstance(kwargs.get(k), str): kwargs[k] = tr(kwargs[k])
-            return original(*args, **kwargs)
-        setattr(st, name, call)
-    for name in ("markdown","title","header","subheader","caption","text","info","success",
-                 "warning","error","exception","button","form_submit_button","text_input",
-                 "text_area","file_uploader","expander","spinner"):
-        wrap(name)
-    old_write = st.write
-    st.write = lambda *a, **k: old_write(*(tr(x) if isinstance(x,str) else x for x in a), **k)
-    old_radio = st.radio
-    def radio(label, options, *a, **k):
-        originals = list(options); translated = [tr(str(x)) for x in originals]
-        choice = old_radio(tr(label), translated, *a, **k)
-        return originals[translated.index(choice)]
-    st.radio = radio
-    old_tabs = st.tabs
-    st.tabs = lambda labels,*a,**k: old_tabs([tr(x) for x in labels],*a,**k)
-    old_select = st.selectbox
-    def selectbox(label, options, *a, **k):
-        if k.get("key") == "aman_language_choice":
-            return old_select(label, options, *a, **k)
-        originals=list(options); translated=[tr(str(x)) for x in originals]
-        choice=old_select(tr(label),translated,*a,**k)
-        return originals[translated.index(choice)]
-    st.selectbox = selectbox
+    """Translate Streamlit widgets on both the main page and sidebar."""
+    try:
+        from streamlit.delta_generator import DeltaGenerator
+    except Exception:
+        return
+
+    names = (
+        "markdown", "title", "header", "subheader", "caption", "text",
+        "info", "success", "warning", "error", "exception", "button",
+        "form_submit_button", "text_input", "text_area", "file_uploader",
+        "expander", "spinner", "write", "radio", "selectbox", "tabs"
+    )
+    for name in names:
+        original = getattr(DeltaGenerator, name, None)
+        if original is None or getattr(original, "_aman_wrapped", False):
+            continue
+
+        if name in ("radio", "selectbox"):
+            def make_choice_wrapper(method, original_method):
+                def wrapped(self, label, options, *args, **kwargs):
+                    if kwargs.get("key") == "aman_language_choice":
+                        return original_method(self, label, options, *args, **kwargs)
+                    originals = list(options)
+                    translated_options = [tr(str(option)) for option in originals]
+                    chosen = original_method(self, tr(label), translated_options, *args, **kwargs)
+                    try:
+                        return originals[translated_options.index(chosen)]
+                    except (ValueError, IndexError):
+                        return chosen
+                wrapped._aman_wrapped = True
+                return wrapped
+            setattr(DeltaGenerator, name, make_choice_wrapper(name, original))
+            continue
+
+        def make_text_wrapper(method, original_method):
+            def wrapped(self, *args, **kwargs):
+                args = list(args)
+                if method == "markdown":
+                    if args and isinstance(args[0], str) and "<style" not in args[0].lower():
+                        args[0] = tr(args[0])
+                elif method == "write":
+                    args = [tr(item) if isinstance(item, str) else item for item in args]
+                elif args and isinstance(args[0], str):
+                    args[0] = tr(args[0])
+                for key in ("label", "placeholder", "help"):
+                    if isinstance(kwargs.get(key), str):
+                        kwargs[key] = tr(kwargs[key])
+                return original_method(self, *args, **kwargs)
+            wrapped._aman_wrapped = True
+            return wrapped
+        setattr(DeltaGenerator, name, make_text_wrapper(name, original))
+
 _install_translation_wrappers()
-
-# Column/container text methods are used by the dashboard cards as well.
-try:
-    from streamlit.delta_generator import DeltaGenerator
-    _dg_markdown = DeltaGenerator.markdown
-    def _translated_dg_markdown(self, body, *args, **kwargs):
-        if isinstance(body, str) and "<style" not in body.lower():
-            body = tr(body)
-        return _dg_markdown(self, body, *args, **kwargs)
-    DeltaGenerator.markdown = _translated_dg_markdown
-
-    _dg_write = DeltaGenerator.write
-    def _translated_dg_write(self, *args, **kwargs):
-        return _dg_write(self, *(tr(x) if isinstance(x, str) else x for x in args), **kwargs)
-    DeltaGenerator.write = _translated_dg_write
-
-    _dg_caption = DeltaGenerator.caption
-    def _translated_dg_caption(self, body, *args, **kwargs):
-        return _dg_caption(self, tr(body) if isinstance(body, str) else body, *args, **kwargs)
-    DeltaGenerator.caption = _translated_dg_caption
-
-    _dg_metric = DeltaGenerator.metric
-    def _translated_dg_metric(self, label, value, *args, **kwargs):
-        if isinstance(label, str):
-            label = tr(label)
-        if isinstance(kwargs.get("help"), str):
-            kwargs["help"] = tr(kwargs["help"])
-        return _dg_metric(self, label, value, *args, **kwargs)
-    DeltaGenerator.metric = _translated_dg_metric
-except Exception:
-    pass
 
 with st.sidebar:
     _names=list(LANGUAGES.keys())
@@ -527,6 +518,11 @@ with st.sidebar:
             st.session_state.user = None
             st.rerun()
     page = st.radio("القائمة", ["الرئيسية", "تحليل الرسائل", "فحص الروابط", "فحص الصور والملفات", "سجل الفحوصات", "نصائح الحماية", "عن أمان"])
+
+if st.session_state.get("aman_language", "ar") != "ar" and st.session_state.get("aman_translation_error"):
+    st.sidebar.error("Translation failed. Check GEMINI_API_KEY, GEMINI_TRANSLATION_MODEL, and Gemini quota.")
+    with st.sidebar.expander("Translation error details"):
+        st.code(st.session_state["aman_translation_error"])
 
 if not st.session_state.user:
     st.markdown('<div class="aman-hero"><p class="aman-title">أمان AMAN</p><p class="aman-sub">حلّل الرسائل والروابط والملفات المشبوهة قبل التفاعل معها.</p></div>', unsafe_allow_html=True)
