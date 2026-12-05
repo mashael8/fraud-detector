@@ -371,11 +371,11 @@ def secrets_get(key, default=""):
 # ----------------------------- Local analysis ------------------------------
 LOCAL_RULES = [
     (r"(?:رمز\s*التحقق|رمز\s*التأكيد|كود\s*التحقق|رمز\s*الدخول|\botp\b)", 26, "طلب رمز تحقق أو OTP"),
-    (r"(?:كلمة\s*المرور|كلمه\s*المرور|كلمة\s*السر|بيانات\s*الدخول|password|passcode)", 22, "طلب كلمة مرور أو بيانات دخول"),
-    (r"(?:cvv|cvc|رقم\s*البطاقة|البطاقة\s*الائتمانية|بيانات\s*البطاقة|حسابك\s*البنكي|رقم\s*الحساب)", 25, "طلب بيانات مالية حساسة"),
-    (r"(?:عاجل|فوراً|فورا|خلال\s*\d+\s*دقائق|سيتم\s*إيقاف|سيتم\s*تعليق|تم\s*تعليق|آخر\s*فرصة|اتخذ\s*إجراء)", 13, "لغة استعجال أو تهديد"),
+    (r"(?:كلمة\s*المرور|كلمه\s*المرور|كلمة\s*السر|الرقم\s*السري|الرقم\s*السرى|بيانات\s*الدخول|password|passcode)", 22, "طلب كلمة مرور أو بيانات دخول"),
+    (r"(?:cvv|cvc|رقم\s*البطاقة|البطاقة\s*الائتمانية|بيانات\s*البطاقة|حسابك\s*البنكي|رقم\s*الحساب|رقم\s*الهوية|الهوية\s*الوطنية)", 25, "طلب بيانات مالية أو هوية حساسة"),
+    (r"(?:عاجل|فوراً|فورا|خلال\s*\d+\s*دقائق|سيتم\s*إيقاف|سيتم\s*تعليق|تم\s*تعليق|تجميد|إغلاق\s*الحساب|آخر\s*فرصة|اتخذ\s*إجراء)", 18, "لغة استعجال أو تهديد أو تجميد الحساب"),
     (r"(?:جائزة|اربح|مبروك|هدية\s*مجانية|ربحت|تحويل\s*مالي|مكافأة|مكافاه)", 11, "وعد بجائزة أو منفعة مالية"),
-    (r"(?:حدّث\s*بياناتك|تأكيد\s*حسابك|تحقق\s*من\s*حسابك|إعادة\s*تفعيل|تفعيل\s*الحساب)", 14, "طلب تحديث أو تأكيد الحساب"),
+    (r"(?:حدّث\s*بياناتك|تحديث\s*بياناتك|تأكيد\s*حسابك|تحقق\s*من\s*حسابك|إعادة\s*تفعيل|تفعيل\s*الحساب)", 14, "طلب تحديث أو تأكيد الحساب"),
     (r"(?:رسوم\s*توصيل|تعذر\s*التسليم|شحنة|طردك|الجمارك|مخالفة\s*مرورية|سداد\s*المبلغ)", 9, "ادعاء متعلق بشحنة أو رسوم أو مخالفة"),
     (r"(?:bit\.ly|tinyurl\.com|t\.co|is\.gd|cutt\.ly|rb\.gy|shorturl\.at)/", 16, "رابط مختصر قد يخفي الوجهة"),
     (r"https?://[^\s<>\"']+", 4, "يحتوي على رابط يحتاج إلى التحقق"),
@@ -560,6 +560,9 @@ def combine_findings(local, ai=None, url_checks=None, av=None, yara_result=None)
         score = local_score
     else:
         score = round(local_score * 0.45 + ai_score * 0.55)
+    # Do not let a low AI score hide strong local evidence of credential theft or fraud.
+    if local_score >= 70:
+        score = max(score, 70)
     reasons = list(local.get("reasons", []))
     suspicious = list(local.get("items", []))
     if ai:
@@ -604,10 +607,28 @@ def run_text_analysis(text, username, scan_type="رسالة", image_bytes=None, 
 # ----------------------------- Presentation --------------------------------
 def render_result(result):
     score = int(result.get("risk_score", 0))
+    level = result.get("risk_level", risk_level(score))
+    if score >= 70 or level == "مرتفع":
+        card_bg, card_border, card_text = "#3b1118", "#ff465d", "#ffe9ec"
+        status_title = "تحذير: خطر مرتفع"
+    elif score >= 35 or level == "متوسط":
+        card_bg, card_border, card_text = "#3a2a0b", "#f0b429", "#fff4d6"
+        status_title = "تنبيه: خطورة متوسطة"
+    else:
+        card_bg, card_border, card_text = "#103326", "#35b879", "#e4fff1"
+        status_title = "لم تُكتشف مؤشرات مرتفعة وفق الفحص المتاح"
+
     st.markdown(tr("نتيجة التحليل"))
+    st.markdown(
+        f"<div style='background:{card_bg};border:2px solid {card_border};"
+        f"border-radius:16px;padding:18px 20px;margin:10px 0 16px;color:{card_text};'>"
+        f"<div style='font-size:1.25rem;font-weight:800;margin-bottom:6px'>{status_title}</div>"
+        f"<div style='font-size:1.05rem;font-weight:700'>درجة الخطورة: {score}/100</div>"
+        f"<div style='font-size:.95rem;margin-top:4px'>مستوى الخطورة: {tr(level)}</div>"
+        f"</div>", unsafe_allow_html=True)
     c1, c2, c3 = st.columns(3)
     c1.metric(tr("درجة الخطورة"), f"{score}/100")
-    c2.metric(tr("مستوى الخطورة"), tr(result.get("risk_level", risk_level(score))))
+    c2.metric(tr("مستوى الخطورة"), tr(level))
     c3.metric("درجة القواعد المحلية", f"{result.get('local_score', 0)}/100")
     st.progress(score)
     for reason in result.get("reasons", []):
@@ -617,7 +638,46 @@ def render_result(result):
         st.markdown("**" + tr("عناصر تستحق الانتباه") + ":**")
         for item in items:
             st.code(str(item))
-    st.info(tr(result.get("recommendation", "لا تشارك رموز التحقق أو كلمات المرور.")))
+    if score >= 70 or level == "مرتفع":
+        st.error(tr(result.get("recommendation", "لا تفتح الرابط ولا تشارك بياناتك السرية.")))
+        # محاولة تشغيل الإنذار تلقائياً عند ظهور الخطر المرتفع فقط.
+        # قد يمنع المتصفح التشغيل التلقائي إذا لم يسبق للمستخدم التفاعل مع الصفحة.
+        components.html("""
+        <script>
+        (async function () {
+          try {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return;
+            const ctx = new AudioCtx();
+            if (ctx.state === "suspended") await ctx.resume();
+
+            const sequence = [880, 660, 880, 660, 880];
+            sequence.forEach((frequency, index) => {
+              const oscillator = ctx.createOscillator();
+              const gain = ctx.createGain();
+              const startAt = ctx.currentTime + index * 0.28;
+              oscillator.type = "sawtooth";
+              oscillator.frequency.setValueAtTime(frequency, startAt);
+              gain.gain.setValueAtTime(0.0001, startAt);
+              gain.gain.exponentialRampToValueAtTime(0.18, startAt + 0.03);
+              gain.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.20);
+              oscillator.connect(gain);
+              gain.connect(ctx.destination);
+              oscillator.start(startAt);
+              oscillator.stop(startAt + 0.21);
+            });
+            window.setTimeout(() => ctx.close(), 1700);
+          } catch (error) {
+            // المتصفح قد يمنع الصوت التلقائي؛ لا نعرض زر تشغيل أو رسالة إضافية.
+            console.info("Aman alarm autoplay was blocked by the browser.");
+          }
+        })();
+        </script>
+        """, height=0)
+    elif score >= 35 or level == "متوسط":
+        st.warning(tr(result.get("recommendation", "تحقق من المحتوى قبل التفاعل معه.")))
+    else:
+        st.info(tr(result.get("recommendation", "لا تشارك رموز التحقق أو كلمات المرور.")))
     if result.get("ai_status") == "unavailable":
         st.caption("لم يكتمل تحليل الذكاء الاصطناعي؛ النتيجة تعتمد على الفحص المحلي والخدمات المتاحة فقط.")
     checks = result.get("checks", {})
