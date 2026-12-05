@@ -640,40 +640,23 @@ def render_result(result):
             st.code(str(item))
     if score >= 70 or level == "مرتفع":
         st.error(tr(result.get("recommendation", "لا تفتح الرابط ولا تشارك بياناتك السرية.")))
-        # محاولة تشغيل الإنذار تلقائياً عند ظهور الخطر المرتفع فقط.
-        # قد يمنع المتصفح التشغيل التلقائي إذا لم يسبق للمستخدم التفاعل مع الصفحة.
-        components.html("""
-        <script>
-        (async function () {
-          try {
-            const AudioCtx = window.AudioContext || window.webkitAudioContext;
-            if (!AudioCtx) return;
-            const ctx = new AudioCtx();
-            if (ctx.state === "suspended") await ctx.resume();
-
-            const sequence = [880, 660, 880, 660, 880];
-            sequence.forEach((frequency, index) => {
-              const oscillator = ctx.createOscillator();
-              const gain = ctx.createGain();
-              const startAt = ctx.currentTime + index * 0.28;
-              oscillator.type = "sawtooth";
-              oscillator.frequency.setValueAtTime(frequency, startAt);
-              gain.gain.setValueAtTime(0.0001, startAt);
-              gain.gain.exponentialRampToValueAtTime(0.18, startAt + 0.03);
-              gain.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.20);
-              oscillator.connect(gain);
-              gain.connect(ctx.destination);
-              oscillator.start(startAt);
-              oscillator.stop(startAt + 0.21);
-            });
-            window.setTimeout(() => ctx.close(), 1700);
-          } catch (error) {
-            // المتصفح قد يمنع الصوت التلقائي؛ لا نعرض زر تشغيل أو رسالة إضافية.
-            console.info("Aman alarm autoplay was blocked by the browser.");
-          }
-        })();
-        </script>
-        """, height=0)
+        # تشغيل ملف الإنذار الأصلي warning.mp3 تلقائياً عند الخطر المرتفع فقط.
+        # يجب أن يكون warning.mp3 موجوداً بجانب app.py في مستودع GitHub.
+        try:
+            alarm_path = Path(__file__).resolve().parent / "warning.mp3"
+            if alarm_path.is_file():
+                alarm_bytes = alarm_path.read_bytes()
+                alarm_b64 = __import__("base64").b64encode(alarm_bytes).decode("ascii")
+                components.html(
+                    f"""<audio autoplay>
+                    <source src="data:audio/mpeg;base64,{alarm_b64}" type="audio/mpeg">
+                    </audio>""",
+                    height=0,
+                )
+            else:
+                st.caption("ملف صوت الإنذار warning.mp3 غير موجود بجانب app.py.")
+        except Exception:
+            st.caption("تعذر تحميل ملف صوت الإنذار.")
     elif score >= 35 or level == "متوسط":
         st.warning(tr(result.get("recommendation", "تحقق من المحتوى قبل التفاعل معه.")))
     else:
