@@ -451,6 +451,23 @@ with st.sidebar:
         st.image(str(logo_path), width=115)
     st.markdown("## أمان")
     st.caption("AMAN | مساعد الوعي بالأمن الرقمي")
+
+    # Language selector: keep it visible in the sidebar on every page.
+    current_language_name = next(
+        (name for name, code in LANGUAGES.items()
+         if code == st.session_state.get("aman_language", "ar")),
+        "العربية",
+    )
+    selected_language_name = st.selectbox(
+        "لغة التطبيق / App language",
+        options=list(LANGUAGES.keys()),
+        index=list(LANGUAGES.keys()).index(current_language_name),
+        key="aman_language_selector",
+    )
+    selected_language_code = LANGUAGES[selected_language_name]
+    if selected_language_code != st.session_state.get("aman_language", "ar"):
+        st.session_state.aman_language = selected_language_code
+        st.session_state.pop("aman_translation_error", None)
     if st.session_state.user:
         st.success(f"مرحباً، {st.session_state.user}")
         if st.button("تسجيل الخروج", use_container_width=True):
