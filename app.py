@@ -85,7 +85,7 @@ section[data-testid="stSidebar"] {{background:{_theme['sidebar']};border-left:1p
 .small-muted {{color:{_theme['muted']};font-size:.9rem;}}
 div.stButton > button {{border-radius:12px;font-weight:700;min-height:{"58px" if _senior_mode else "42px"};font-size:{"1.15rem" if _senior_mode else "1rem"};}}
 .stMarkdown, .stText, p, label, input, textarea {{font-size:{_font_size + (4 if _senior_mode else 0)}px !important;}}
-{ "* {filter: contrast(1.12);} .aman-card {border-width:2px !important;}" if _senior_mode else "" }
+{ """.aman-card {border-width:2px !important; border-color:#ffffff !important;} div.stButton > button, button, [data-testid="stBaseButton-secondary"] {border:2px solid currentColor !important; font-weight:800 !important;} input, textarea, [data-baseweb="select"] {border:2px solid currentColor !important;}""" if _senior_mode else "" }
 div[data-testid="stMetric"] {{background:{_theme['surface']};padding:14px;border:1px solid {_theme['border']};border-radius:14px;}}
 [data-testid="stAppViewContainer"] {{color:{_theme['text']};}}
 </style>
@@ -840,8 +840,9 @@ elif page == "الإعدادات":
     if senior_choice != senior_now:
         st.session_state.aman_senior_mode = senior_choice
         st.session_state.aman_font_size = 22 if senior_choice else 16
-        if senior_choice:
-            st.session_state.aman_theme = "الفاتح"
+        # Keep the user's selected theme; accessibility mode changes sizing and
+        # control emphasis only. Avoid global CSS filters that can cause
+        # rendering problems on some browsers/devices.
         save_user_settings(st.session_state.user, {
             "theme": st.session_state.aman_theme, "language": st.session_state.get("aman_language", "ar"),
             "font_size": st.session_state.aman_font_size, "senior_mode": senior_choice,
@@ -850,7 +851,7 @@ elif page == "الإعدادات":
             "auto_update": st.session_state.get("aman_auto_update", True)})
         st.rerun()
     if senior_choice:
-        st.success("تم تفعيل الوضع المريح: خط أكبر، أزرار أوضح، تباين أعلى، وقراءة صوتية متاحة أدناه.")
+        st.success("تم تفعيل الوضع المريح: خط أكبر، أزرار أوضح، وحدود أكثر وضوحاً، وقراءة صوتية متاحة أدناه.")
     speech_text = "أهلاً بك في تطبيق أمان. يمكنك من الإعدادات تغيير المظهر واللغة وحجم الخط، وإدارة الخصوصية والعائلة الموثوقة والتنبيهات."
     import html as _html
     safe_speech = _html.escape(speech_text).replace("'", "&#39;")
