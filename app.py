@@ -48,22 +48,22 @@ THEMES = {
     "المحيط الداكن": {
         "en":"Deep ocean", "background":"linear-gradient(135deg,#071827 0%,#0b2235 55%,#102d40 100%)",
         "sidebar":"#081b2a", "surface":"#102b3e", "border":"#244b60", "text":"#f4f8fb",
-        "muted":"#a8c0ce", "hero":"linear-gradient(120deg,#103b52,#0d293e)", "hero_border":"#2a6075", "hero_text":"#eaf8ff", "hero_muted":"#b9d2df", "accent":"#27c2c9"
+        "muted":"#a8c0ce", "hero":"linear-gradient(120deg,#103b52,#0d293e)", "hero_border":"#2a6075", "hero_text":"#eaf8ff", "hero_muted":"#b9d2df", "accent":"#27c2c9", "accent_text":"#06232a"
     },
     "الفاتح": {
         "en":"Light", "background":"linear-gradient(135deg,#f4f8fc 0%,#e8f1f8 100%)",
         "sidebar":"#e5eef5", "surface":"#ffffff", "border":"#c8d8e5", "text":"#172b3a",
-        "muted":"#536b7d", "hero":"linear-gradient(120deg,#dceef7,#eef6fb)", "hero_border":"#b7d5e5", "hero_text":"#16364a", "hero_muted":"#496779", "accent":"#087f9c"
+        "muted":"#536b7d", "hero":"linear-gradient(120deg,#dceef7,#eef6fb)", "hero_border":"#b7d5e5", "hero_text":"#16364a", "hero_muted":"#496779", "accent":"#087f9c", "accent_text":"#ffffff"
     },
     "منتصف الليل": {
         "en":"Midnight", "background":"linear-gradient(135deg,#090b18 0%,#15172b 55%,#20213b 100%)",
         "sidebar":"#0c0e20", "surface":"#191c33", "border":"#343957", "text":"#f3f3fb",
-        "muted":"#b2b7d0", "hero":"linear-gradient(120deg,#242747,#171a31)", "hero_border":"#454b75", "hero_text":"#f5f4ff", "hero_muted":"#c0c3dc", "accent":"#9b8cff"
+        "muted":"#b2b7d0", "hero":"linear-gradient(120deg,#242747,#171a31)", "hero_border":"#454b75", "hero_text":"#f5f4ff", "hero_muted":"#c0c3dc", "accent":"#9b8cff", "accent_text":"#17132e"
     },
     "الأخضر الهادئ": {
         "en":"Calm green", "background":"linear-gradient(135deg,#071d1b 0%,#0d302b 55%,#164239 100%)",
         "sidebar":"#09231f", "surface":"#12372f", "border":"#2d6254", "text":"#f0faf5",
-        "muted":"#b0d0c2", "hero":"linear-gradient(120deg,#185244,#10382f)", "hero_border":"#397866", "hero_text":"#edfff6", "hero_muted":"#c0dfd1", "accent":"#55c99a"
+        "muted":"#b0d0c2", "hero":"linear-gradient(120deg,#185244,#10382f)", "hero_border":"#397866", "hero_text":"#edfff6", "hero_muted":"#c0dfd1", "accent":"#55c99a", "accent_text":"#08291e"
     },
 }
 if "aman_theme" not in st.session_state:
@@ -90,6 +90,7 @@ html, body, [class*="css"] {{font-family:'Cairo',sans-serif;}}
   --aman-surface: {_theme['surface']};
   --aman-border: {_theme['border']};
   --aman-accent: {_theme['accent']};
+  --aman-accent-text: {_theme['accent_text']};
 }}
 .stApp {{background:{_theme['background']}; color:var(--aman-text) !important;}}
 .stApp, .stApp p, .stApp span, .stApp label, .stApp li,
@@ -264,6 +265,146 @@ section[data-testid="stSidebar"] button * {{
   -webkit-text-fill-color: #172b3a !important;
 }}
 
+
+/* THEME-AWARE TEXT CONTRAST: final overrides for every built-in theme. */
+/* Main content, headings, normal labels and sidebar follow the selected palette. */
+.stApp,
+.stApp p, .stApp span, .stApp label, .stApp li,
+.stApp h1, .stApp h2, .stApp h3, .stApp h4,
+.stApp [data-testid="stMarkdownContainer"],
+.stApp [data-testid="stWidgetLabel"],
+section[data-testid="stSidebar"],
+section[data-testid="stSidebar"] p,
+section[data-testid="stSidebar"] span,
+section[data-testid="stSidebar"] label,
+section[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] {{
+  color: var(--aman-text) !important;
+  -webkit-text-fill-color: var(--aman-text);
+}}
+.stApp small, .stApp .stCaption,
+.stApp [data-testid="stCaptionContainer"] {{
+  color: var(--aman-muted) !important;
+  -webkit-text-fill-color: var(--aman-muted);
+}}
+/* Inputs and dropdowns intentionally use a white field with dark readable text
+   in all themes, while their surrounding labels follow the selected palette. */
+.stApp input, .stApp textarea,
+.stApp [data-baseweb="input"] *,
+.stApp [data-baseweb="textarea"] *,
+.stApp [data-baseweb="select"] *,
+.stApp [role="listbox"] *,
+.stApp [role="option"] {{
+  color: #172b3a !important;
+  -webkit-text-fill-color: #172b3a !important;
+}}
+.stApp [data-baseweb="select"] > div,
+.stApp [data-baseweb="input"] > div,
+.stApp [data-baseweb="textarea"] > div {{
+  background: #ffffff !important;
+  border-color: var(--aman-border) !important;
+}}
+/* Expanders and bordered settings panels use the selected theme surface/text pair. */
+.stApp [data-testid="stExpander"],
+.stApp [data-testid="stExpander"] > details,
+.stApp [data-testid="stExpander"] > details > summary,
+.stApp [data-testid="stVerticalBlockBorderWrapper"] {{
+  background: var(--aman-surface) !important;
+  border-color: var(--aman-border) !important;
+}}
+.stApp [data-testid="stExpander"] > details > summary,
+.stApp [data-testid="stExpander"] > details > summary *,
+.stApp [data-testid="stVerticalBlockBorderWrapper"] h1,
+.stApp [data-testid="stVerticalBlockBorderWrapper"] h2,
+.stApp [data-testid="stVerticalBlockBorderWrapper"] h3,
+.stApp [data-testid="stVerticalBlockBorderWrapper"] p,
+.stApp [data-testid="stVerticalBlockBorderWrapper"] span,
+.stApp [data-testid="stVerticalBlockBorderWrapper"] label {{
+  color: var(--aman-text) !important;
+  -webkit-text-fill-color: var(--aman-text) !important;
+}}
+/* Hero panel uses its own theme-specific foreground colors. */
+.aman-hero, .aman-hero p, .aman-hero h1, .aman-hero h2,
+.aman-hero h3, .aman-hero span, .aman-hero strong {{
+  color: {_theme['hero_text']} !important;
+  -webkit-text-fill-color: {_theme['hero_text']} !important;
+}}
+.aman-sub, .aman-hero .aman-sub {{
+  color: {_theme['hero_muted']} !important;
+  -webkit-text-fill-color: {_theme['hero_muted']} !important;
+}}
+/* Informational cards retain a dark blue surface, so their text remains light. */
+.aman-card, .aman-card p, .aman-card h1, .aman-card h2,
+.aman-card h3, .aman-card h4, .aman-card span,
+.aman-card strong, .aman-card li, .aman-card small {{
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}}
+/* Buttons use the current theme accent and a matching high-contrast foreground. */
+.stApp div.stButton > button,
+.stApp div.stFormSubmitButton > button,
+.stApp button[kind="primary"],
+.stApp button[kind="secondary"],
+section[data-testid="stSidebar"] button {{
+  background: var(--aman-accent) !important;
+  border-color: var(--aman-accent) !important;
+  color: var(--aman-accent-text) !important;
+  -webkit-text-fill-color: var(--aman-accent-text) !important;
+}}
+.stApp div.stButton > button *,
+.stApp div.stFormSubmitButton > button *,
+.stApp button[kind="primary"] *,
+.stApp button[kind="secondary"] *,
+section[data-testid="stSidebar"] button * {{
+  color: var(--aman-accent-text) !important;
+  -webkit-text-fill-color: var(--aman-accent-text) !important;
+}}
+.stApp div.stButton > button:hover,
+.stApp div.stFormSubmitButton > button:hover,
+.stApp button[kind="primary"]:hover,
+.stApp button[kind="secondary"]:hover {{
+  filter: brightness(.92);
+}}
+/* Tabs and segmented controls follow the theme; selected tab uses accent surface. */
+.stApp [data-testid="stTabs"] [role="tab"],
+.stApp [data-testid="stSegmentedControl"] button {{
+  color: var(--aman-text) !important;
+  -webkit-text-fill-color: var(--aman-text) !important;
+}}
+.stApp [data-testid="stTabs"] [role="tab"][aria-selected="true"],
+.stApp [data-testid="stSegmentedControl"] button[aria-pressed="true"] {{
+  background: var(--aman-accent) !important;
+  color: var(--aman-accent-text) !important;
+  -webkit-text-fill-color: var(--aman-accent-text) !important;
+}}
+/* Metrics, uploader labels and toggle labels use theme text. */
+.stApp [data-testid="stMetric"] *,
+.stApp [data-testid="stFileUploader"] p,
+.stApp [data-testid="stFileUploader"] small,
+.stApp [data-testid="stFileUploader"] span,
+.stApp [data-testid="stToggle"] label,
+.stApp [data-testid="stToggle"] label * {{
+  color: var(--aman-text) !important;
+  -webkit-text-fill-color: var(--aman-text);
+}}
+/* Alerts use the selected surface/text palette; sidebar account success stays dark green. */
+.stApp [data-testid="stAlert"],
+.stApp [data-testid="stNotification"] {{
+  background: var(--aman-surface) !important;
+  border: 1px solid var(--aman-border) !important;
+}}
+.stApp [data-testid="stAlert"] *,
+.stApp [data-testid="stNotification"] * {{
+  color: var(--aman-text) !important;
+  -webkit-text-fill-color: var(--aman-text) !important;
+}}
+section[data-testid="stSidebar"] [data-testid="stAlert"] {{
+  background: #075b48 !important;
+  border-color: #2c9b7c !important;
+}}
+section[data-testid="stSidebar"] [data-testid="stAlert"] * {{
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}}
 </style>
 """, unsafe_allow_html=True)
 
