@@ -264,6 +264,55 @@ section[data-testid="stSidebar"] button * {{
   -webkit-text-fill-color: #172b3a !important;
 }}
 
+
+/* FIX: theme dropdown popup must have a light background and dark readable text.
+   BaseWeb renders the popup outside some Streamlit containers, so target it globally. */
+div[data-baseweb="popover"],
+div[data-baseweb="popover"] > div,
+div[data-baseweb="menu"],
+ul[role="listbox"],
+div[role="listbox"] {{
+  background-color: #ffffff !important;
+  color: #172b3a !important;
+  opacity: 1 !important;
+}}
+div[data-baseweb="popover"] *,
+div[data-baseweb="menu"] *,
+ul[role="listbox"] *,
+div[role="listbox"] * {{
+  color: #172b3a !important;
+  -webkit-text-fill-color: #172b3a !important;
+  opacity: 1 !important;
+}}
+li[role="option"],
+div[role="option"],
+[data-baseweb="menu"] li {{
+  background-color: #ffffff !important;
+  color: #172b3a !important;
+  -webkit-text-fill-color: #172b3a !important;
+}}
+li[role="option"]:hover,
+div[role="option"]:hover,
+[data-baseweb="menu"] li:hover {{
+  background-color: #e8f1f8 !important;
+}}
+li[aria-selected="true"],
+div[role="option"][aria-selected="true"] {{
+  background-color: #dceef7 !important;
+  color: #123e5c !important;
+  -webkit-text-fill-color: #123e5c !important;
+}}
+/* The closed select field also stays readable. */
+.stApp [data-baseweb="select"] > div {{
+  background-color: #ffffff !important;
+}}
+.stApp [data-baseweb="select"] input,
+.stApp [data-baseweb="select"] span,
+.stApp [data-baseweb="select"] div {{
+  color: #172b3a !important;
+  -webkit-text-fill-color: #172b3a !important;
+}}
+
 </style>
 """, unsafe_allow_html=True)
 
