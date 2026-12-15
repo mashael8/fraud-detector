@@ -84,8 +84,55 @@ st.markdown(f"""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap');
 html, body, [class*="css"] {{font-family:'Cairo',sans-serif;}}
-.stApp {{background:{_theme['background']}; color:{_theme['text']};}}
-section[data-testid="stSidebar"] {{background:{_theme['sidebar']};border-left:1px solid {_theme['border']};}}
+:root {{
+  --aman-text: {_theme['text']};
+  --aman-muted: {_theme['muted']};
+  --aman-surface: {_theme['surface']};
+  --aman-border: {_theme['border']};
+  --aman-accent: {_theme['accent']};
+}}
+.stApp {{background:{_theme['background']}; color:var(--aman-text) !important;}}
+.stApp, .stApp p, .stApp span, .stApp label, .stApp li,
+.stApp h1, .stApp h2, .stApp h3, .stApp h4,
+.stApp [data-testid="stMarkdownContainer"],
+.stApp [data-testid="stWidgetLabel"] {{color:var(--aman-text);}}
+.stApp [data-testid="stCaptionContainer"],
+.stApp small, .stApp .stCaption {{color:var(--aman-muted) !important;}}
+section[data-testid="stSidebar"] {{
+  background:{_theme['sidebar']};
+  border-left:1px solid {_theme['border']};
+}}
+section[data-testid="stSidebar"] p,
+section[data-testid="stSidebar"] span,
+section[data-testid="stSidebar"] label,
+section[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] {{
+  color:{_theme['text']} !important;
+}}
+/* Readable text in Streamlit controls and menus in every theme. */
+.stApp [data-baseweb="select"] *,
+.stApp [data-baseweb="input"] *,
+.stApp [data-baseweb="textarea"] *,
+.stApp [role="listbox"] *,
+.stApp [role="option"] {{color:#172b3a !important;}}
+.stApp [data-baseweb="select"] > div {{
+  background:#ffffff !important;
+  border-color:{_theme['border']} !important;
+}}
+.stApp [data-testid="stExpander"] {{border-color:{_theme['border']} !important;}}
+.stApp [data-testid="stExpander"] summary,
+.stApp [data-testid="stExpander"] summary p {{color:var(--aman-text) !important;}}
+.stApp [data-testid="stFileUploader"] {{color:var(--aman-text) !important;}}
+.stApp [data-testid="stFileUploader"] section {{
+  background:{_theme['surface']} !important;
+  border-color:{_theme['border']} !important;
+}}
+.stApp [data-testid="stFileUploader"] small,
+.stApp [data-testid="stFileUploader"] span,
+.stApp [data-testid="stFileUploader"] p {{color:var(--aman-text) !important;}}
+.stApp [data-testid="stMetric"] {{color:var(--aman-text) !important;}}
+.stApp [data-testid="stMetric"] label,
+.stApp [data-testid="stMetric"] [data-testid="stMetricLabel"] {{color:var(--aman-muted) !important;}}
+.stApp [data-testid="stMetric"] [data-testid="stMetricValue"] {{color:var(--aman-text) !important;}}
 .aman-hero {{background:linear-gradient(135deg,rgba(3,42,78,.72),rgba(0,125,190,.62));border:1px solid rgba(190,235,255,.42);border-radius:22px;padding:22px 30px;margin:0 auto 18px;text-align:center;max-width:1100px;}}
 .aman-title {{font-size:2.1rem;font-weight:800;color:#ffffff;margin:0;}}
 .aman-sub {{color:#effaff;font-size:1rem;margin-top:8px;}}
