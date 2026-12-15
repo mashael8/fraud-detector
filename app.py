@@ -1,6 +1,6 @@
 import streamlit as st
 import streamlit.components.v1 as components
-import sqlite3, hashlib, secrets, hmac, json, re, os, io, subprocess, shutil, tempfile
+import sqlite3, hashlib, secrets, hmac, json, re, os, io, subprocess, shutil, tempfile, base64
 from datetime import datetime
 from pathlib import Path
 from urllib.parse import urlparse
@@ -72,22 +72,39 @@ if "aman_theme" not in st.session_state:
 _theme = THEMES.get(st.session_state.aman_theme, THEMES["المحيط الداكن"])
 _font_size = int(st.session_state.get("aman_font_size", 16))
 _senior_mode = bool(st.session_state.get("aman_senior_mode", False))
+_logo_file = Path(__file__).resolve().parent / "logo.png"
+_logo_data_uri = ""
+if _logo_file.is_file():
+    try:
+        _logo_data_uri = "data:image/png;base64," + base64.b64encode(_logo_file.read_bytes()).decode("ascii")
+    except Exception:
+        _logo_data_uri = ""
+_watermark_css = (f"background-image:linear-gradient(135deg,rgba(3,29,61,.78),rgba(0,119,183,.68)),url('{_logo_data_uri}');" if _logo_data_uri else "background-image:linear-gradient(135deg,#062b55,#0784bd);")
 st.markdown(f"""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap');
 html, body, [class*="css"] {{font-family:'Cairo',sans-serif;}}
 .stApp {{background:{_theme['background']}; color:{_theme['text']};}}
 section[data-testid="stSidebar"] {{background:{_theme['sidebar']};border-left:1px solid {_theme['border']};}}
-.aman-hero {{background:{_theme['hero']};border:1px solid {_theme['hero_border']};border-radius:22px;padding:26px 30px;margin-bottom:18px;}}
-.aman-title {{font-size:2.1rem;font-weight:800;color:{_theme['hero_text']};margin:0;}}
-.aman-sub {{color:{_theme['hero_muted']};font-size:1rem;margin-top:8px;}}
-.aman-card {{background:{_theme['surface']};border:1px solid {_theme['border']};border-radius:18px;padding:18px;margin:8px 0;}}
-.small-muted {{color:{_theme['muted']};font-size:.9rem;}}
+.aman-hero {{background:linear-gradient(135deg,rgba(3,42,78,.72),rgba(0,125,190,.62));border:1px solid rgba(190,235,255,.42);border-radius:22px;padding:22px 30px;margin:0 auto 18px;text-align:center;max-width:1100px;}}
+.aman-title {{font-size:2.1rem;font-weight:800;color:#ffffff;margin:0;}}
+.aman-sub {{color:#effaff;font-size:1rem;margin-top:8px;}}
+.aman-card {{background:rgba(12,91,139,.38);border:1px solid rgba(190,235,255,.5);border-radius:18px;padding:18px;margin:8px 0;text-align:center;}}
+.small-muted {{color:#e7f7ff;font-size:.9rem;}}
 div.stButton > button {{border-radius:12px;font-weight:700;min-height:{"58px" if _senior_mode else "42px"};font-size:{"1.15rem" if _senior_mode else "1rem"};}}
-.stMarkdown, .stText, p, label, input, textarea {{font-size:{_font_size + (4 if _senior_mode else 0)}px !important;}}
+.stMarkdown, .stText, p, label {{font-size:{_font_size + (4 if _senior_mode else 0)}px !important;}}
+/* Clear input text: dark text on a light field, regardless of app theme. */
+.stTextInput input, .stTextArea textarea, input, textarea {{background:#ffffff !important;color:#172b3a !important;-webkit-text-fill-color:#172b3a !important;caret-color:#087fbd !important;}}
+.stTextArea textarea::placeholder, .stTextInput input::placeholder, input::placeholder, textarea::placeholder {{color:#667b89 !important;-webkit-text-fill-color:#667b89 !important;opacity:1 !important;}}
+[data-testid="stFileUploader"] {{color:#f4faff !important;}}
 { """.aman-card {border-width:2px !important; border-color:#ffffff !important;} div.stButton > button, button, [data-testid="stBaseButton-secondary"] {border:2px solid currentColor !important; font-weight:800 !important;} input, textarea, [data-baseweb="select"] {border:2px solid currentColor !important;}""" if _senior_mode else "" }
 div[data-testid="stMetric"] {{background:{_theme['surface']};padding:14px;border:1px solid {_theme['border']};border-radius:14px;}}
 [data-testid="stAppViewContainer"] {{color:{_theme['text']};}}
+/* Large translucent logo watermark, like the approved home-screen design. */
+[data-testid="stAppViewContainer"]:before {{content:"";position:fixed;right:4%;top:17%;width:min(42vw,520px);height:min(65vh,560px);background-image:url('{_logo_data_uri}');background-repeat:no-repeat;background-position:center;background-size:contain;opacity:.13;pointer-events:none;z-index:0;}}
+[data-testid="stAppViewContainer"] > .main {{position:relative;z-index:1;}}
+.aman-welcome-logo {{display:flex;justify-content:center;align-items:center;margin:10px auto 18px;}}
+.aman-welcome-logo img {{width:150px;max-width:35vw;height:auto;filter:drop-shadow(0 5px 14px rgba(0,0,0,.25));}}
 </style>
 """, unsafe_allow_html=True)
 
@@ -255,7 +272,8 @@ for _name in ("markdown", "title", "header", "subheader", "caption", "text", "in
     _wrap_ui_function(
         _name,
         positional_indexes=(0,),
-        list_indexes=(1,) if _name == "radio" else ((0,) if _name == "tabs" else ()),
+        # Keep radio option values stable for the page-routing comparisons below.
+        list_indexes=(0,) if _name == "tabs" else (),
     )
 for _name in ("text_input", "text_area", "file_uploader"):
     _wrap_ui_function(_name, positional_indexes=(0,), keyword_names=("placeholder", "help"))
@@ -720,7 +738,7 @@ with st.sidebar:
         if st.button("تسجيل الخروج", use_container_width=True):
             st.session_state.user = None
             st.rerun()
-    page = st.radio("القائمة", ["الرئيسية", "الفحص الشامل", "سجل الفحوصات", "نصائح الحماية", "الإعدادات", "عن أمان"])
+    page = st.radio("القائمة", ["الرئيسية", "الفحص الشامل", "سجل الفحوصات", "نصائح الحماية", "الإعدادات", "عن أمان"], format_func=tr)
 
 if not st.session_state.user:
     st.markdown(
@@ -783,8 +801,14 @@ if not st.session_state.user:
 
     st.stop()
 if page == "الرئيسية":
-    st.markdown('<div class="aman-hero"><p class="aman-title">مرحباً بك في أمان</p><p class="aman-sub">فحص متعدد الطبقات للرسائل والروابط والصور والملفات، مع توضيح الأدلة وحدود كل فحص.</p></div>', unsafe_allow_html=True)
-    st.markdown('<div class="aman-card"><h3>الفحص الشامل في مكان واحد</h3><p class="small-muted">اكتب رسالة أو رابطاً، وأرفق صورة أو ملفاً اختيارياً، ثم اضغط زر الفحص. لا توجد خانات فحص منفصلة.</p></div>', unsafe_allow_html=True)
+    if _logo_file.is_file():
+        _left, _center, _right = st.columns([1, 2, 1])
+        with _center:
+            st.image(str(_logo_file), width=155)
+    else:
+        st.warning("ملف الشعار logo.png غير موجود بجانب app.py؛ أضيفيه إلى مستودع GitHub ليظهر في الوسط والعلامة المائية.")
+    st.markdown(f'<div class="aman-hero"><p class="aman-title">{tr("مرحباً بك في أمان")}</p><p class="aman-sub">{tr("فحص متعدد الطبقات للرسائل والروابط والصور والملفات، مع توضيح الأدلة وحدود كل فحص.")}</p></div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="aman-card"><h3>{tr("الفحص الشامل في مكان واحد")}</h3><p class="small-muted">{tr("اكتب رسالة أو رابطاً، وأرفق صورة أو ملفاً اختيارياً، ثم اضغط زر الفحص. لا توجد خانات فحص منفصلة.")}</p></div>', unsafe_allow_html=True)
     st.warning("أمان أداة مساعدة ولا تضمن اكتشاف جميع التهديدات. النتيجة المنخفضة أو عدم العثور على تهديد لا يثبتان السلامة.")
     history = get_history(st.session_state.user)
     a, b, c = st.columns(3)
