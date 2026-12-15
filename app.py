@@ -264,66 +264,6 @@ section[data-testid="stSidebar"] button * {{
   -webkit-text-fill-color: #172b3a !important;
 }}
 
-
-/* FIX 2026-12-15: readable expander heading and senior-mode toggle. */
-.stApp [data-testid="stExpander"] > details > summary {{
-  background: var(--aman-surface) !important;
-  color: var(--aman-text) !important;
-  -webkit-text-fill-color: var(--aman-text) !important;
-  border: 1px solid var(--aman-border) !important;
-  border-radius: 10px !important;
-}}
-.stApp [data-testid="stExpander"] > details > summary *,
-.stApp [data-testid="stExpander"] > details > summary p,
-.stApp [data-testid="stExpander"] > details > summary span {{
-  color: var(--aman-text) !important;
-  -webkit-text-fill-color: var(--aman-text) !important;
-  opacity: 1 !important;
-}}
-.stApp [data-testid="stExpander"] > details[open] > summary {{
-  border-bottom-left-radius: 0 !important;
-  border-bottom-right-radius: 0 !important;
-}}
-.stApp [data-testid="stToggle"],
-.stApp [data-testid="stToggle"] label,
-.stApp [data-testid="stToggle"] label *,
-.stApp [data-testid="stCheckbox"] label,
-.stApp [data-testid="stCheckbox"] label * {{
-  color: var(--aman-text) !important;
-  -webkit-text-fill-color: var(--aman-text) !important;
-  opacity: 1 !important;
-}}
-/* Make native toggle controls visible in both ON and OFF states. */
-.stApp [data-testid="stToggle"] input,
-.stApp [data-testid="stCheckbox"] input {{
-  accent-color: var(--aman-accent) !important;
-}}
-.stApp [data-testid="stToggle"] [role="switch"] {{
-  background-color: #8796a3 !important;
-  border: 2px solid #526575 !important;
-  opacity: 1 !important;
-}}
-.stApp [data-testid="stToggle"] [role="switch"][aria-checked="true"] {{
-  background-color: var(--aman-accent) !important;
-  border-color: var(--aman-accent) !important;
-}}
-.stApp [data-testid="stToggle"] [role="switch"]::before,
-.stApp [data-testid="stToggle"] [role="switch"]::after {{
-  background-color: #ffffff !important;
-  border: 1px solid #526575 !important;
-  box-shadow: 0 1px 3px rgba(0,0,0,.35) !important;
-  opacity: 1 !important;
-}}
-/* Some Streamlit versions render the toggle track without a role=switch. */
-.stApp [data-testid="stToggle"] label > div:first-of-type {{
-  border-color: #526575 !important;
-}}
-.stApp [data-testid="stToggle"] label > div:first-of-type > div {{
-  background-color: #ffffff !important;
-  border: 1px solid #526575 !important;
-  box-shadow: 0 1px 3px rgba(0,0,0,.35) !important;
-}}
-
 </style>
 """, unsafe_allow_html=True)
 
@@ -842,7 +782,7 @@ def run_text_analysis(text, username, scan_type="رسالة", image_bytes=None, 
     return result, err
 
 # ----------------------------- Presentation --------------------------------
-def render_result(result):
+def render_result(result, play_alarm=False):
     score = int(result.get("risk_score", 0))
     level = result.get("risk_level", risk_level(score))
     if score >= 70 or level == "مرتفع":
@@ -877,23 +817,52 @@ def render_result(result):
             st.code(str(item))
     if score >= 70 or level == "مرتفع":
         st.error(tr(result.get("recommendation", "لا تفتح الرابط ولا تشارك بياناتك السرية.")))
-        # تشغيل ملف الإنذار الأصلي warning.mp3 تلقائياً عند الخطر المرتفع فقط.
-        # يجب أن يكون warning.mp3 موجوداً بجانب app.py في مستودع GitHub.
-        try:
-            alarm_path = Path(__file__).resolve().parent / "warning.mp3"
-            if alarm_path.is_file():
-                alarm_bytes = alarm_path.read_bytes()
-                alarm_b64 = __import__("base64").b64encode(alarm_bytes).decode("ascii")
-                components.html(
-                    f"""<audio autoplay>
-                    <source src="data:audio/mpeg;base64,{alarm_b64}" type="audio/mpeg">
-                    </audio>""",
-                    height=0,
-                )
-            else:
-                st.caption("ملف صوت الإنذار warning.mp3 غير موجود بجانب app.py.")
-        except Exception:
-            st.caption("تعذر تحميل ملف صوت الإنذار.")
+        # تشغيل الإنذار للفحص الجديد فقط، وليس عند فتح سجل الفحوصات أو إعادة عرض نتيجة قديمة.
+        # المتصفح قد يمنع autoplay إذا لم يسمح المستخدم بالصوت لهذا الموقع.
+        if play_alarm:
+            try:
+                alarm_path = Path(__file__).resolve().parent / "warning.mp3"
+                if not alarm_path.is_file():
+                    st.caption("تعذر العثور على warning.mp3 بجانب app.py.")
+                else:
+                    alarm_bytes = alarm_path.read_bytes()
+                    if not alarm_bytes:
+                        st.caption("ملف warning.mp3 موجود لكنه فارغ.")
+                    else:
+                        alarm_b64 = base64.b64encode(alarm_bytes).decode("ascii")
+                        components.html(
+                            f"""
+                            <!doctype html>
+                            <html>
+                              <body style="margin:0;padding:0;background:transparent">
+                                <audio id="aman-warning-audio"
+                                       autoplay
+                                       playsinline
+                                       preload="auto"
+                                       style="display:none">
+                                  <source src="data:audio/mpeg;base64,{alarm_b64}" type="audio/mpeg">
+                                </audio>
+                                <script>
+                                  const audio = document.getElementById("aman-warning-audio");
+                                  audio.volume = 1.0;
+                                  const startAlarm = () => audio.play().catch(() => {{
+                                    document.body.setAttribute("data-audio-status", "blocked");
+                                  }});
+                                  if (audio.readyState >= 2) {{
+                                    startAlarm();
+                                  }} else {{
+                                    audio.addEventListener("canplay", startAlarm, {{once:true}});
+                                    audio.load();
+                                  }}
+                                </script>
+                              </body>
+                            </html>
+                            """,
+                            height=1,
+                        )
+                        st.caption("إذا لم تسمع الإنذار، اسمح بالصوت لهذا الموقع من إعدادات المتصفح؛ قد يمنع المتصفح التشغيل التلقائي.")
+            except Exception as exc:
+                st.caption(f"تعذر تحميل صوت الإنذار: {str(exc)[:120]}")
     elif score >= 35 or level == "متوسط":
         st.warning(tr(result.get("recommendation", "تحقق من المحتوى قبل التفاعل معه.")))
     else:
@@ -1123,7 +1092,7 @@ elif page == "الفحص الشامل":
                     scan_kind = "مختلط" if uploaded is not None and content else ("صورة" if file_is_image else ("ملف" if uploaded is not None else "رسالة ورابط"))
                     save_scan(st.session_state.user, scan_kind, content or uploaded.name, result)
                     st.session_state.last_result = result
-                render_result(result)
+                render_result(result, play_alarm=True)
 
 elif page == "سجل الفحوصات":
     st.markdown(tr("## سجل الفحوصات"))
