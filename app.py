@@ -759,11 +759,15 @@ if not st.session_state.user:
             )
 
         if submit:
-            if verify_user(username.strip(), password):
+            # دخول مباشر كزائر عند ترك الحقول فارغة.
+            if not username.strip() and not password:
+                st.session_state.user = "guest_" + secrets.token_urlsafe(24)
+                st.rerun()
+            elif verify_user(username.strip(), password):
                 st.session_state.user = username.strip()
                 st.rerun()
             else:
-                st.error("بيانات الدخول غير صحيحة.")
+                st.error("بيانات الدخول غير صحيحة. يمكنك ترك الحقول فارغة للدخول كزائر.")
 
     with signup_tab:
         with st.form("signup_form"):
