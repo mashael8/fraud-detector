@@ -133,17 +133,35 @@ section[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] {{
 .stApp [data-testid="stMetric"] label,
 .stApp [data-testid="stMetric"] [data-testid="stMetricLabel"] {{color:var(--aman-muted) !important;}}
 .stApp [data-testid="stMetric"] [data-testid="stMetricValue"] {{color:var(--aman-text) !important;}}
-.aman-hero {{background:linear-gradient(135deg,rgba(3,42,78,.72),rgba(0,125,190,.62));border:1px solid rgba(190,235,255,.42);border-radius:22px;padding:22px 30px;margin:0 auto 18px;text-align:center;max-width:1100px;}}
-.aman-title {{font-size:2.1rem;font-weight:800;color:#ffffff;margin:0;}}
-.aman-sub {{color:#effaff;font-size:1rem;margin-top:8px;}}
-.aman-card {{background:rgba(12,91,139,.38);border:1px solid rgba(190,235,255,.5);border-radius:18px;padding:18px;margin:8px 0;text-align:center;}}
+.aman-hero {{background:linear-gradient(135deg,#123e5c,#08769b);border:1px solid #6aa9c4;border-radius:22px;padding:22px 30px;margin:0 auto 18px;text-align:center;max-width:1100px;}}
+/* Hero headings must stay light because their panel is dark in every theme. */
+.aman-hero, .aman-hero p, .aman-hero h1, .aman-hero h2,
+.aman-hero h3, .aman-hero span, .aman-hero strong {{
+  color:#ffffff !important;
+}}
+.aman-title {{font-size:2.1rem;font-weight:800;color:#ffffff !important;margin:0;}}
+.aman-sub {{color:#effaff !important;font-size:1rem;margin-top:8px;}}
+/* High-contrast information cards: dark blue panel + white text. */
+.aman-card {{background:#164b68;border:1px solid #78b5cc;border-radius:18px;padding:18px;margin:8px 0;text-align:center;}}
+.aman-card, .aman-card p, .aman-card h1, .aman-card h2, .aman-card h3,
+.aman-card h4, .aman-card span, .aman-card strong, .aman-card li {{
+  color:#ffffff !important;
+}}
+.aman-card .small-muted, .aman-card small {{color:#eaf7fc !important;font-size:.9rem;}}
 .small-muted {{color:#e7f7ff;font-size:.9rem;}}
+/* Keep titles and text inside custom result panels readable too. */
+.stApp [data-testid="stVerticalBlockBorderWrapper"] h1,
+.stApp [data-testid="stVerticalBlockBorderWrapper"] h2,
+.stApp [data-testid="stVerticalBlockBorderWrapper"] h3,
+.stApp [data-testid="stVerticalBlockBorderWrapper"] p {{
+  color:var(--aman-text);
+}}
 div.stButton > button {{border-radius:12px;font-weight:700;min-height:{"58px" if _senior_mode else "42px"};font-size:{"1.15rem" if _senior_mode else "1rem"};}}
 .stMarkdown, .stText, p, label {{font-size:{_font_size + (4 if _senior_mode else 0)}px !important;}}
 /* Clear input text: dark text on a light field, regardless of app theme. */
 .stTextInput input, .stTextArea textarea, input, textarea {{background:#ffffff !important;color:#172b3a !important;-webkit-text-fill-color:#172b3a !important;caret-color:#087fbd !important;}}
 .stTextArea textarea::placeholder, .stTextInput input::placeholder, input::placeholder, textarea::placeholder {{color:#667b89 !important;-webkit-text-fill-color:#667b89 !important;opacity:1 !important;}}
-[data-testid="stFileUploader"] {{color:#f4faff !important;}}
+
 { """.aman-card {border-width:2px !important; border-color:#ffffff !important;} div.stButton > button, button, [data-testid="stBaseButton-secondary"] {border:2px solid currentColor !important; font-weight:800 !important;} input, textarea, [data-baseweb="select"] {border:2px solid currentColor !important;}""" if _senior_mode else "" }
 div[data-testid="stMetric"] {{background:{_theme['surface']};padding:14px;border:1px solid {_theme['border']};border-radius:14px;}}
 [data-testid="stAppViewContainer"] {{color:{_theme['text']};}}
