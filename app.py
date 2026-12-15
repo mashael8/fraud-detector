@@ -265,52 +265,63 @@ section[data-testid="stSidebar"] button * {{
 }}
 
 
-/* FIX: theme dropdown popup must have a light background and dark readable text.
-   BaseWeb renders the popup outside some Streamlit containers, so target it globally. */
-div[data-baseweb="popover"],
-div[data-baseweb="popover"] > div,
-div[data-baseweb="menu"],
-ul[role="listbox"],
-div[role="listbox"] {{
-  background-color: #ffffff !important;
-  color: #172b3a !important;
+/* FIX 2026-12-15: readable expander heading and senior-mode toggle. */
+.stApp [data-testid="stExpander"] > details > summary {{
+  background: var(--aman-surface) !important;
+  color: var(--aman-text) !important;
+  -webkit-text-fill-color: var(--aman-text) !important;
+  border: 1px solid var(--aman-border) !important;
+  border-radius: 10px !important;
+}}
+.stApp [data-testid="stExpander"] > details > summary *,
+.stApp [data-testid="stExpander"] > details > summary p,
+.stApp [data-testid="stExpander"] > details > summary span {{
+  color: var(--aman-text) !important;
+  -webkit-text-fill-color: var(--aman-text) !important;
   opacity: 1 !important;
 }}
-div[data-baseweb="popover"] *,
-div[data-baseweb="menu"] *,
-ul[role="listbox"] *,
-div[role="listbox"] * {{
-  color: #172b3a !important;
-  -webkit-text-fill-color: #172b3a !important;
+.stApp [data-testid="stExpander"] > details[open] > summary {{
+  border-bottom-left-radius: 0 !important;
+  border-bottom-right-radius: 0 !important;
+}}
+.stApp [data-testid="stToggle"],
+.stApp [data-testid="stToggle"] label,
+.stApp [data-testid="stToggle"] label *,
+.stApp [data-testid="stCheckbox"] label,
+.stApp [data-testid="stCheckbox"] label * {{
+  color: var(--aman-text) !important;
+  -webkit-text-fill-color: var(--aman-text) !important;
   opacity: 1 !important;
 }}
-li[role="option"],
-div[role="option"],
-[data-baseweb="menu"] li {{
+/* Make native toggle controls visible in both ON and OFF states. */
+.stApp [data-testid="stToggle"] input,
+.stApp [data-testid="stCheckbox"] input {{
+  accent-color: var(--aman-accent) !important;
+}}
+.stApp [data-testid="stToggle"] [role="switch"] {{
+  background-color: #8796a3 !important;
+  border: 2px solid #526575 !important;
+  opacity: 1 !important;
+}}
+.stApp [data-testid="stToggle"] [role="switch"][aria-checked="true"] {{
+  background-color: var(--aman-accent) !important;
+  border-color: var(--aman-accent) !important;
+}}
+.stApp [data-testid="stToggle"] [role="switch"]::before,
+.stApp [data-testid="stToggle"] [role="switch"]::after {{
   background-color: #ffffff !important;
-  color: #172b3a !important;
-  -webkit-text-fill-color: #172b3a !important;
+  border: 1px solid #526575 !important;
+  box-shadow: 0 1px 3px rgba(0,0,0,.35) !important;
+  opacity: 1 !important;
 }}
-li[role="option"]:hover,
-div[role="option"]:hover,
-[data-baseweb="menu"] li:hover {{
-  background-color: #e8f1f8 !important;
+/* Some Streamlit versions render the toggle track without a role=switch. */
+.stApp [data-testid="stToggle"] label > div:first-of-type {{
+  border-color: #526575 !important;
 }}
-li[aria-selected="true"],
-div[role="option"][aria-selected="true"] {{
-  background-color: #dceef7 !important;
-  color: #123e5c !important;
-  -webkit-text-fill-color: #123e5c !important;
-}}
-/* The closed select field also stays readable. */
-.stApp [data-baseweb="select"] > div {{
+.stApp [data-testid="stToggle"] label > div:first-of-type > div {{
   background-color: #ffffff !important;
-}}
-.stApp [data-baseweb="select"] input,
-.stApp [data-baseweb="select"] span,
-.stApp [data-baseweb="select"] div {{
-  color: #172b3a !important;
-  -webkit-text-fill-color: #172b3a !important;
+  border: 1px solid #526575 !important;
+  box-shadow: 0 1px 3px rgba(0,0,0,.35) !important;
 }}
 
 </style>
