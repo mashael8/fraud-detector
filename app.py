@@ -199,9 +199,9 @@ section[data-testid="stSidebar"] [data-testid="stAlert"] {{
 .stApp [data-testid="stVerticalBlockBorderWrapper"] h1,
 .stApp [data-testid="stVerticalBlockBorderWrapper"] h2,
 .stApp [data-testid="stVerticalBlockBorderWrapper"] h3,
-.stApp [data-testid="stVerticalBlockBorderWrapper"] p {{{{
+.stApp [data-testid="stVerticalBlockBorderWrapper"] p {{
   color:var(--aman-text);
-}}}}
+}}
 div.stButton > button {{border-radius:12px;font-weight:700;min-height:{"58px" if _senior_mode else "42px"};font-size:{"1.15rem" if _senior_mode else "1rem"};}}
 .stMarkdown, .stText, p, label {{font-size:{_font_size + (4 if _senior_mode else 0)}px !important;}}
 /* Clear input text: dark text on a light field, regardless of app theme. */
@@ -259,10 +259,10 @@ section[data-testid="stSidebar"] button * {{
 .stApp [data-testid="stTabs"] [role="tab"],
 .stApp [data-testid="stTabs"] [role="tab"] *,
 .stApp [data-testid="stSegmentedControl"] button,
-.stApp [data-testid="stSegmentedControl"] button * {
+.stApp [data-testid="stSegmentedControl"] button * {{
   color: #172b3a !important;
   -webkit-text-fill-color: #172b3a !important;
-}
+}}
 
 </style>
 """, unsafe_allow_html=True)
