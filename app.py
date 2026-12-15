@@ -149,6 +149,52 @@ section[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] {{
 }}
 .aman-card .small-muted, .aman-card small {{color:#eaf7fc !important;font-size:.9rem;}}
 .small-muted {{color:#e7f7ff;font-size:.9rem;}}
+/* Explicit contrast for Streamlit status panels, sidebar account panels, and dark action bars. */
+.stApp [data-testid="stAlert"],
+.stApp [data-testid="stNotification"],
+.stApp [data-testid="stAlert"] *,
+.stApp [data-testid="stNotification"] * {
+  color:#ffffff !important;
+}
+section[data-testid="stSidebar"] [data-testid="stAlert"] {
+  background:#075b48 !important;
+  border:1px solid #2c9b7c !important;
+  border-radius:12px !important;
+}
+/* Make action buttons readable even when Streamlit/browser applies a dark default background. */
+.stApp div.stButton > button,
+.stApp div.stFormSubmitButton > button,
+.stApp button[kind="primary"],
+.stApp button[kind="secondary"] {
+  background:#087f9c !important;
+  color:#ffffff !important;
+  -webkit-text-fill-color:#ffffff !important;
+  border:1px solid #087f9c !important;
+}
+.stApp div.stButton > button *,
+.stApp div.stFormSubmitButton > button *,
+.stApp button[kind="primary"] *,
+.stApp button[kind="secondary"] * {
+  color:#ffffff !important;
+  -webkit-text-fill-color:#ffffff !important;
+}
+.stApp div.stButton > button:hover,
+.stApp div.stFormSubmitButton > button:hover,
+.stApp button[kind="primary"]:hover,
+.stApp button[kind="secondary"]:hover {
+  background:#06677f !important;
+  border-color:#06677f !important;
+}
+/* Tabs and segmented controls: preserve clear labels on selected and unselected states. */
+.stApp [data-testid="stTabs"] button,
+.stApp [data-testid="stSegmentedControl"] button {
+  color:var(--aman-text) !important;
+  -webkit-text-fill-color:var(--aman-text) !important;
+}
+.stApp [data-testid="stTabs"] button[aria-selected="true"] {
+  color:#087f9c !important;
+  -webkit-text-fill-color:#087f9c !important;
+}
 /* Keep titles and text inside custom result panels readable too. */
 .stApp [data-testid="stVerticalBlockBorderWrapper"] h1,
 .stApp [data-testid="stVerticalBlockBorderWrapper"] h2,
@@ -170,6 +216,54 @@ div[data-testid="stMetric"] {{background:{_theme['surface']};padding:14px;border
 [data-testid="stAppViewContainer"] > .main {{position:relative;z-index:1;}}
 .aman-welcome-logo {{display:flex;justify-content:center;align-items:center;margin:10px auto 18px;}}
 .aman-welcome-logo img {{width:150px;max-width:35vw;height:auto;filter:drop-shadow(0 5px 14px rgba(0,0,0,.25));}}
+
+/* FINAL CONTRAST OVERRIDES: sidebar success cards, dark headers and banners */
+section[data-testid="stSidebar"] [data-testid="stAlert"],
+section[data-testid="stSidebar"] [data-testid="stAlert"] *,
+section[data-testid="stSidebar"] [data-testid="stNotification"],
+section[data-testid="stSidebar"] [data-testid="stNotification"] *,
+.stApp [data-testid="stAlert"],
+.stApp [data-testid="stAlert"] *,
+.stApp [data-testid="stNotification"],
+.stApp [data-testid="stNotification"] * {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  opacity: 1 !important;
+}
+section[data-testid="stSidebar"] [data-testid="stAlert"] {
+  background: #075b48 !important;
+  border: 1px solid #2c9b7c !important;
+}
+section[data-testid="stSidebar"] [data-testid="stAlert"] p,
+section[data-testid="stSidebar"] [data-testid="stAlert"] span,
+section[data-testid="stSidebar"] [data-testid="stAlert"] div {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+.stApp [data-testid="stExpander"] > details > summary,
+.stApp [data-testid="stExpander"] > details > summary *,
+.stApp [data-testid="stVerticalBlockBorderWrapper"] > div:first-child,
+.stApp [data-testid="stVerticalBlockBorderWrapper"] > div:first-child * {
+  color: #172b3a !important;
+  -webkit-text-fill-color: #172b3a !important;
+}
+.stApp div.stButton > button,
+.stApp div.stButton > button *,
+.stApp div.stFormSubmitButton > button,
+.stApp div.stFormSubmitButton > button *,
+section[data-testid="stSidebar"] button,
+section[data-testid="stSidebar"] button * {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+.stApp [data-testid="stTabs"] [role="tab"],
+.stApp [data-testid="stTabs"] [role="tab"] *,
+.stApp [data-testid="stSegmentedControl"] button,
+.stApp [data-testid="stSegmentedControl"] button * {
+  color: #172b3a !important;
+  -webkit-text-fill-color: #172b3a !important;
+}
+
 </style>
 """, unsafe_allow_html=True)
 
